@@ -264,19 +264,39 @@ class RxState<T> implements Disposable {
       final copy = _copyMap(current, allowNullValues: newValue == null);
       copy[field] = newValue;
 
-      if (copy is T) {
-        // Preferred path: swap in an updated copy (keeps old snapshots intact).
-        _setFieldValue(copy as T, field);
-      } else {
-        // The exact runtime type of the map (e.g. Map<String, int> or
-        // Map<int, String>) cannot be rebuilt generically, so a copy would
-        // fail the cast to T. Update in place and notify the field instead.
-        current[field] = newValue;
-        RxBatch.scheduleField(this, field);
+      if (copy is! T) {
+        RxDebug.log(
+          'RxState(${name ?? id}): Cannot safely update Map field $field. '
+          'The copied Map type ${copy.runtimeType} is incompatible with $T. '
+          'Use value replacement with a correctly typed Map instead.',
+        );
+        return;
       }
 
+      _setFieldValue(copy as T, field);
       return;
     }
+
+    // if (current is Map && current.containsKey(field)) {
+    //   final oldFieldValue = current[field];
+    //   if (deepEquals(oldFieldValue, newValue)) return;
+
+    //   final copy = _copyMap(current, allowNullValues: newValue == null);
+    //   copy[field] = newValue;
+
+    //   if (copy is T) {
+    //     // Preferred path: swap in an updated copy (keeps old snapshots intact).
+    //     _setFieldValue(copy as T, field);
+    //   } else {
+    //     // The exact runtime type of the map (e.g. Map<String, int> or
+    //     // Map<int, String>) cannot be rebuilt generically, so a copy would
+    //     // fail the cast to T. Update in place and notify the field instead.
+    //     current[field] = newValue;
+    //     RxBatch.scheduleField(this, field);
+    //   }
+
+    //   return;
+    // }
 
     if (current is List && field is int) {
       if (field < 0 || field >= current.length) {
@@ -672,8 +692,9 @@ class RxState<T> implements Disposable {
 
       for (var i = snapshot.length - 1; i >= 0; i--) {
         final listener = snapshot[i];
+        if (!registered.contains(listener)) continue;
         // Only pay for a membership check once the list has actually changed.
-        if (mutated && !registered.contains(listener)) continue;
+        // if (mutated && !registered.contains(listener)) continue;
 
         try {
           listener(id);
