@@ -59,6 +59,7 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   ///
   /// Adding a **new** key changes the map's shape, so whole-map readers
   /// (`length`, `containsKey`, iterating `value`) are notified as well.
+
   void operator []=(K key, V newValue) {
     final current = rawValue;
     final isNewKey = !current.containsKey(key);
@@ -69,11 +70,28 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
     newMap[key] = newValue;
 
     if (isNewKey) {
-      value = newMap;
-      notifyField(key);
+      Object? firstError;
+      StackTrace? firstStackTrace;
+
+      try {
+        value = newMap;
+      } catch (error, stackTrace) {
+        firstError = error;
+        firstStackTrace = stackTrace;
+      }
+
+      try {
+        notifyField(key);
+      } catch (error, stackTrace) {
+        firstError ??= error;
+        firstStackTrace ??= stackTrace;
+      }
+
+      if (firstError != null) {
+        Error.throwWithStackTrace(firstError, firstStackTrace!);
+      }
     } else {
-      // Updating an existing key stays field-scoped: do not trigger a
-      // full-state notification when only one key's value changes.
+      // 修改已有字段，只触发字段级通知。
       updateFieldValue(newMap, key);
     }
   }
