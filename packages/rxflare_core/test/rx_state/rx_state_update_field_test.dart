@@ -29,16 +29,35 @@ void main() {
       expect(s.value['a'], isNull);
     });
 
-    test('Map<String, int> keeps working', () {
+    test('Map<String, int> keeps working with a typed copier', () {
       final s = <String, int>{'a': 1, 'b': 2}.rx;
-      s.updateField('a', 10);
+      s.updateField(
+        'a',
+        10,
+        mapCopier: (source) =>
+            Map<String, int>.of(source.cast<String, int>()),
+      );
       expect(s.value, {'a': 10, 'b': 2});
     });
 
-    test('Map<int, String> keeps working', () {
+    test('Map<int, String> keeps working with a typed copier', () {
       final s = <int, String>{1: 'a', 2: 'b'}.rx;
-      s.updateField(2, 'z');
+      s.updateField(
+        2,
+        'z',
+        mapCopier: (source) =>
+            Map<int, String>.of(source.cast<int, String>()),
+      );
       expect(s.value, {1: 'a', 2: 'z'});
+    });
+
+    test('typed Map without a compatible copier throws instead of no-op', () {
+      final s = <String, int>{'a': 1}.rx;
+      expect(
+        () => s.updateField('a', 10),
+        throwsA(isA<UnsupportedError>()),
+      );
+      expect(s.value, {'a': 1});
     });
 
     test('unchanged value does not notify', () {
