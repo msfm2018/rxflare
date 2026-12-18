@@ -1,5 +1,17 @@
 import '../core/base_.dart';
 
+/// Thrown by [RxDI.find] when nothing is registered for the requested type
+/// (and optional name).
+class RxDINotFoundException implements Exception {
+  /// The type/name pair that was looked up.
+  final RxKey key;
+
+  const RxDINotFoundException(this.key);
+
+  @override
+  String toString() => 'RxDINotFoundException: Dependency not found: $key';
+}
+
 /// Global dependency injection container.
 ///
 /// Supports:
@@ -80,15 +92,29 @@ class RxDI {
     }
 
     if (throwIfNotFound) {
-      throw Exception(
-        "Dependency not found: $key",
-      );
+      throw RxDINotFoundException(key);
     }
 
     return null;
   }
 
+  /// Whether a dependency (singleton or not-yet-built lazy factory) is
+  /// registered for [T] and [name].
+  static bool isRegistered<T>({String? name}) {
+    final key = RxKey(T, name);
+    return _singletonMap.containsKey(key) || _factoryMap.containsKey(key);
+  }
+
   // ==================== Removal ====================
+
+  /// Removes **every** registration without disposing the instances.
+  ///
+  /// Intended for test `setUp`/`tearDown`, since the container is global.
+  /// Use [delete] to remove (and dispose) a single dependency.
+  static void reset() {
+    _singletonMap.clear();
+    _factoryMap.clear();
+  }
 
   /// Removes a dependency from the container.
   ///

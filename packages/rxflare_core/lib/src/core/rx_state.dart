@@ -258,25 +258,22 @@ class RxState<T> implements Disposable {
     }
 
     if (current is Map && current.containsKey(field)) {
-      late final Map newMap;
       final oldFieldValue = current[field];
       if (deepEquals(oldFieldValue, newValue)) return;
 
-      if (current is Map<String, Object>) {
-        final m = Map<String, Object>.of(current);
-        m[field as String] = newValue!;
-        newMap = m;
-      } else if (current is Map<String, dynamic>) {
-        final m = Map<String, dynamic>.of(current);
-        m[field as String] = newValue!;
-        newMap = m;
+      final copy = _copyMap(current, allowNullValues: newValue == null);
+      copy[field] = newValue;
+
+      if (copy is T) {
+        // Preferred path: swap in an updated copy (keeps old snapshots intact).
+        _setFieldValue(copy as T, field);
       } else {
-        // Fallback for generic Map
-        final m = Map.from(current);
-        m[field] = newValue;
-        newMap = m;
+        // The exact runtime type of the map (e.g. Map<String, int> or
+        // Map<int, String>) cannot be rebuilt generically, so a copy would
+        // fail the cast to T. Update in place and notify the field instead.
+        current[field] = newValue;
+        RxBatch.scheduleField(this, field);
       }
-      _setFieldValue(newMap as T, field);
 
       return;
     }
@@ -300,6 +297,18 @@ class RxState<T> implements Disposable {
     if (newValue is T) {
       _setValue(newValue); // ✅ 不是 field
     }
+  }
+
+  /// Copies [source], keeping the most specific runtime type we can express
+  /// without knowing its type arguments.
+  static Map _copyMap(Map source, {required bool allowNullValues}) {
+    if (!allowNullValues && source is Map<String, Object>) {
+      return Map<String, Object>.of(source);
+    }
+    if (source is Map<String, dynamic>) {
+      return Map<String, dynamic>.of(source);
+    }
+    return Map<dynamic, dynamic>.of(source);
   }
 
   /// Adds a field-level listener.
@@ -367,8 +376,22 @@ class RxState<T> implements Disposable {
         }
       }
 
+      // One failing listener must not prevent the others from being notified;
+      // the first error is rethrown once everyone has had their turn.
+      Object? firstError;
+      StackTrace? firstStack;
       for (final listener in ls) {
-        listener(fieldValue);
+        try {
+          listener(fieldValue);
+        } catch (e, s) {
+          if (firstError == null) {
+            firstError = e;
+            firstStack = s;
+          }
+        }
+      }
+      if (firstError != null) {
+        Error.throwWithStackTrace(firstError, firstStack!);
       }
     }
   }
@@ -460,23 +483,26 @@ class RxState<T> implements Disposable {
     int retryCount = 3,
     Duration retryDelay = const Duration(seconds: 2),
   }) async {
+    // A negative count would skip the loop entirely and end in `throw null!`.
+    final retries = retryCount < 0 ? 0 : retryCount;
+
     await runAsyncWithStatus(
       onLoading: onLoading,
       onError: onError,
       asyncAction: () async {
         Object? lastError;
 
-        for (int attempt = 1; attempt <= retryCount + 1; attempt++) {
+        for (int attempt = 1; attempt <= retries + 1; attempt++) {
           try {
-            RxDebug.log("⏳ [${name ?? id}] attempt $attempt/${retryCount + 1}");
+            RxDebug.log("⏳ [${name ?? id}] attempt $attempt/${retries + 1}");
 
             return await asyncAction();
           } catch (e) {
             lastError = e;
 
-            if (attempt > retryCount) {
+            if (attempt > retries) {
               RxDebug.log(
-                "❌ [${name ?? id}] failed after ${retryCount + 1} attempts: $e",
+                "❌ [${name ?? id}] failed after ${retries + 1} attempts: $e",
               );
               rethrow;
             }
@@ -568,12 +594,11 @@ class RxState<T> implements Disposable {
     bool Function(dynamic item) test,
     void Function(dynamic item) onData,
   ) {
+    if (_disposed) return () {};
+
     void wrapper(dynamic _) {
-      if (_value is Map) {
-        onData(test(_value) ? _value : null);
-      } else {
-        onData(_value);
-      }
+      final current = _value;
+      if (test(current)) onData(current);
     }
 
     _listeners.add(wrapper);
@@ -633,13 +658,47 @@ class RxState<T> implements Disposable {
 
   /// Notifies all listeners.
   void _notifyListeners(dynamic id) {
-    // Iterate backwards to safely support removal during iteration
-    for (var i = _listeners.length - 1; i >= 0; i--) {
-      _listeners[i](id);
+    Object? firstError;
+    StackTrace? firstStack;
+
+    void dispatch(List<void Function(dynamic)> registered) {
+      if (registered.isEmpty) return;
+
+      // Iterate over a snapshot (newest first, as before) so a listener can
+      // add/remove listeners or dispose this state while we are notifying.
+      final snapshot = List<void Function(dynamic)>.of(registered);
+      var expectedLength = snapshot.length;
+      var mutated = false;
+
+      for (var i = snapshot.length - 1; i >= 0; i--) {
+        final listener = snapshot[i];
+        // Only pay for a membership check once the list has actually changed.
+        if (mutated && !registered.contains(listener)) continue;
+
+        try {
+          listener(id);
+        } catch (e, s) {
+          if (firstError == null) {
+            firstError = e;
+            firstStack = s;
+          }
+        }
+
+        if (registered.length != expectedLength) {
+          mutated = true;
+          expectedLength = registered.length;
+        }
+      }
     }
+
+    dispatch(_listeners);
     // Notify listeners that also receive the id
-    for (var i = _listenersWithId.length - 1; i >= 0; i--) {
-      _listenersWithId[i](id);
+    dispatch(_listenersWithId);
+
+    // A failing listener must not starve the others; surface the first error
+    // after everyone has been notified.
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStack!);
     }
   }
 

@@ -232,7 +232,7 @@ class RxList<T> extends RxState<List<T>> {
   /// This creates a new list instance to maintain immutability guarantees
   /// required by the reactive system.
   void add(T item) {
-    final newList = List<T>.of(value)..add(item);
+    final newList = List<T>.of(rawValue)..add(item);
 
     value = newList;
   }
@@ -241,14 +241,14 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// This creates a new list instance to ensure reactivity.
   void addAll(Iterable<T> items) {
-    value = List<T>.of(value)..addAll(items);
+    value = List<T>.of(rawValue)..addAll(items);
   }
 
   /// Inserts an item at the given index.
   ///
   /// A new list instance is created to trigger reactive updates.
   void insert(int index, T item) {
-    value = List<T>.of(value)..insert(index, item);
+    value = List<T>.of(rawValue)..insert(index, item);
   }
 
   /// Removes the first occurrence of the given item.
@@ -256,7 +256,7 @@ class RxList<T> extends RxState<List<T>> {
   /// Returns `true` if the item was removed, otherwise `false`.
   /// A new list instance is assigned if removal succeeds.
   bool remove(T item) {
-    final newList = List<T>.of(value);
+    final newList = List<T>.of(rawValue);
     if (newList.remove(item)) {
       value = newList;
       return true;
@@ -279,7 +279,7 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// A new list instance is created to notify listeners.
   void removeWhere(bool Function(T) test) {
-    value = List<T>.of(value)..removeWhere(test);
+    value = List<T>.of(rawValue)..removeWhere(test);
   }
 
   /// Clears all elements from the list.
@@ -295,7 +295,7 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// Throws [RangeError] if index is out of bounds.
   void removeAt(int index) {
-    final newList = List<T>.of(value)..removeAt(index);
+    final newList = List<T>.of(rawValue)..removeAt(index);
 
     value = newList;
   }

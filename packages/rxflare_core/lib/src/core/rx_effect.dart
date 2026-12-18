@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'base_.dart';
+import 'rx_batch.dart';
 import 'rx_stack.dart';
 import 'rx_state.dart';
 import '../utils/rx_debug.dart';
@@ -25,8 +26,19 @@ import '../utils/rx_debug.dart';
 ///
 /// Multiple dependency notifications in the same event loop turn (e.g. after
 /// [batch]) are coalesced into a single re-run via [scheduleMicrotask].
+///
+/// If [fn] throws on its first run the error is rethrown to the caller and the
+/// effect is disposed first: the caller never receives a stop function in that
+/// case, so keeping the subscriptions alive would leak them.
 void Function() effect(void Function() fn, {String? name}) {
-  return _RxEffect(fn, name: name).dispose;
+  final e = _RxEffect(fn, name: name);
+  try {
+    e._run();
+  } catch (_) {
+    e.dispose();
+    rethrow;
+  }
+  return e.dispose;
 }
 
 class _RxEffect implements Disposable {
@@ -38,9 +50,7 @@ class _RxEffect implements Disposable {
   bool _running = false;
   bool _scheduled = false;
 
-  _RxEffect(this.fn, {this.name}) {
-    _run();
-  }
+  _RxEffect(this.fn, {this.name});
 
   void _run() {
     if (_disposed || _running) return;
@@ -138,23 +148,35 @@ class _RxEffect implements Disposable {
 /// [callback] receives the current values. The first call happens immediately
 /// unless [immediate] is false.
 ///
+/// Only [sources] is tracked: reactive reads inside [callback] never become
+/// dependencies of the watcher.
+///
+/// By default [callback] runs whenever a dependency of [sources] notifies,
+/// even if the derived value is unchanged (so in-place mutated collections
+/// still fire). Pass `distinct: true` to skip calls where the new value is `==`
+/// to the previous one, e.g. `watch(() => count.value > 5, ..., distinct: true)`
+/// fires only when the condition flips.
+///
 /// Returns a dispose function.
 void Function() watch<T>(
   T Function() sources,
   void Function(T value) callback, {
   bool immediate = true,
+  bool distinct = false,
 }) {
   var first = true;
+  late T previous;
 
-  final stop = effect(() {
+  return effect(() {
     final current = sources();
     if (first) {
       first = false;
-      if (immediate) callback(current);
+      previous = current;
+      if (immediate) untracked(() => callback(current));
       return;
     }
-    callback(current);
+    if (distinct && previous == current) return;
+    previous = current;
+    untracked(() => callback(current));
   });
-
-  return stop;
 }

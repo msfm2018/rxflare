@@ -161,11 +161,12 @@ class RxEventBus {
 
     if (sticky && _sticky[module]?[eventID] != null) {
       final stickyData = _sticky[module]![eventID];
-      Future.microtask(() {
+      Future.microtask(() async {
         try {
-          callback(eventID, "sticky", stickyData as T);
-        } catch (e) {
-          RxDebug.log(' Sticky callback error: $e');
+          // Await so that errors from an async callback are caught too.
+          await callback(eventID, "sticky", stickyData as T);
+        } catch (e, s) {
+          RxDebug.log(' Sticky callback error: $e\n$s');
         }
       });
     }
@@ -259,46 +260,64 @@ class RxEventBus {
 
   ///Join the team internally
   static void _enqueue(_EventTask task) {
-    _queue.add(task);
-    _queue.sort((a, b) => a.priority.index.compareTo(b.priority.index));
+    // Stable priority insert: the task goes after every queued task with the
+    // same or a higher priority. (`List.sort` is not stable, which used to
+    // reorder same-priority events once the queue grew past a few dozen.)
+    var index = _queue.length;
+    while (index > 0 && _queue[index - 1].priority.index > task.priority.index) {
+      index--;
+    }
+    _queue.insert(index, task);
 
     _processQueue();
   }
 
   ///internal processing queue
-  static void _processQueue() async {
+  static Future<void> _processQueue() async {
     if (_isProcessing || _queue.isEmpty) return;
     _isProcessing = true;
 
-    while (_queue.isNotEmpty) {
-      final task = _queue.removeAt(0);
-      final listeners = _listeners[task.module]?[task.eventID];
-      if (listeners == null || listeners.isEmpty) continue;
+    try {
+      while (_queue.isNotEmpty) {
+        final task = _queue.removeAt(0);
+        final registered = _listeners[task.module]?[task.eventID];
+        if (registered == null || registered.isEmpty) continue;
 
-      RxDebug.log(" Distribution event ${task.eventID} (${task.priority})");
+        // Dispatch over a snapshot: listeners (notably `once`) unregister
+        // themselves while the event is being delivered, and mutating the live
+        // list during iteration used to throw ConcurrentModificationError.
+        // A listener removed by an earlier callback is skipped.
+        final listeners = List<_EventWrapper>.of(registered)
+            .where(registered.contains);
 
-      if (task.parallel) {
-        await Future.wait(
-          listeners.map((e) async {
+        RxDebug.log(" Distribution event ${task.eventID} (${task.priority})");
+
+        if (task.parallel) {
+          await Future.wait(
+            listeners.map((e) async {
+              try {
+                await e.wrapperCallback(task.eventID, task.uuid, task.data);
+              } catch (e, s) {
+                RxDebug.log(' Concurrent execution error: $e\n$s');
+              }
+            }).toList(),
+          );
+        } else {
+          for (final e in listeners.toList()) {
+            if (!registered.contains(e)) continue;
             try {
               await e.wrapperCallback(task.eventID, task.uuid, task.data);
             } catch (e, s) {
-              RxDebug.log(' Concurrent execution error: $e\n$s');
+              RxDebug.log(' Serial execution error: $e\n$s');
             }
-          }),
-        );
-      } else {
-        for (final e in List.from(listeners)) {
-          try {
-            await e.wrapperCallback(task.eventID, task.uuid, task.data);
-          } catch (e, s) {
-            RxDebug.log(' Serial execution error: $e\n$s');
           }
         }
       }
+    } finally {
+      // Always release the flag; otherwise one unexpected error would leave the
+      // bus permanently stuck in the "processing" state.
+      _isProcessing = false;
     }
-
-    _isProcessing = false;
   }
 
   /// Removes event listeners.

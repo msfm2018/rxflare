@@ -1,4 +1,47 @@
 # Changelog
+## [2.1.0]
+
+### Fixed
+
+- `RxEventBus`: `once()` listeners (and any listener that unregisters itself)
+  no longer throw `ConcurrentModificationError` during the default parallel
+  dispatch. Previously this left the bus permanently stuck: every later event
+  was silently dropped.
+- `RxEventBus`: events with the same priority are now delivered in publish order
+  (the queue used the non-stable `List.sort`, which reordered events once the
+  backlog grew). The processing flag is always released, even on unexpected
+  errors, and errors from async sticky callbacks are now caught.
+- `RxState.listenWhere` now honors the predicate for every value type (it was
+  ignored for non-`Map` values). **Behavior change:** for `Map` values it no
+  longer emits `null` when the predicate fails; it simply does not emit.
+- `RxState.updateField` works for `Map<String, int>`, `Map<int, String>` and
+  other non-`dynamic` maps (it threw a cast `TypeError`), and accepts `null`
+  values for nullable maps.
+- Listener notification is now safe against listeners that add/remove listeners
+  or dispose the state during a notification (previously duplicate calls or a
+  `RangeError`). A throwing listener no longer prevents the remaining listeners
+  from running; the first error is rethrown afterwards. The same applies to
+  `batch()` flushing, where a throwing listener used to drop the notifications
+  of every remaining state.
+- `effect()`: if the first run throws, the effect is disposed before the error
+  is rethrown instead of leaking its subscriptions.
+- `watch()`: reactive reads inside the callback no longer become dependencies.
+- Mutating helpers (`RxList.add/addAll/insert/remove/removeAt/removeWhere`,
+  `RxSet.add/remove`, `RxState<bool>.toggle`, `RxState<List>.add/remove`) no
+  longer subscribe the surrounding `Rx`/`effect`/`computed` to the state they
+  modify, which could cause endless re-runs.
+- `RxState.runAsync` no longer crashes with a null-check error for a negative
+  `retryCount`.
+- `Rx` widget reconciles its subscriptions even when the builder throws.
+- `RxMap[key] = value` for a **new** key now also notifies whole-map listeners.
+
+### Added
+
+- `RxMap.remove`, `RxMap.clear`, `RxMap.containsKey`, `RxMap.length`.
+- `watch(..., distinct: true)` to skip callbacks when the derived value is
+  unchanged.
+- `RxDI.isRegistered<T>()`, `RxDI.reset()` (handy in test `setUp`) and the typed
+  `RxDINotFoundException` (still an `Exception`).
 
 ## [2.0.0] - 2026-11-17
 

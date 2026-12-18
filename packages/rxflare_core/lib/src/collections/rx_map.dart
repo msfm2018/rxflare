@@ -56,16 +56,62 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   /// - If unchanged, no update is triggered
   /// - Otherwise, a new Map instance is created (immutability guarantee)
   /// - Only listeners subscribed to this [key] are notified
+  ///
+  /// Adding a **new** key changes the map's shape, so whole-map readers
+  /// (`length`, `containsKey`, iterating `value`) are notified as well.
   void operator []=(K key, V newValue) {
-    final oldValue = rawValue[key];
+    final current = rawValue;
+    final isNewKey = !current.containsKey(key);
 
-    if (deepEquals(oldValue, newValue)) return;
+    if (!isNewKey && deepEquals(current[key], newValue)) return;
 
-    final newMap = Map<K, V>.of(rawValue);
+    final newMap = Map<K, V>.of(current);
     newMap[key] = newValue;
 
-    // Field updates should stay field-scoped: do not trigger a full-state
-    // notification when only one key changes.
-    updateFieldValue(newMap, key);
+    if (isNewKey) {
+      value = newMap;
+      notifyField(key);
+    } else {
+      // Updating an existing key stays field-scoped: do not trigger a
+      // full-state notification when only one key's value changes.
+      updateFieldValue(newMap, key);
+    }
   }
+
+  /// Removes [key] and returns its value, or `null` if it was not present.
+  ///
+  /// Notifies whole-map listeners and listeners of [key].
+  V? remove(K key) {
+    final current = rawValue;
+    if (!current.containsKey(key)) return null;
+
+    final removed = current[key];
+    final newMap = Map<K, V>.of(current)..remove(key);
+
+    value = newMap;
+    notifyField(key);
+    return removed;
+  }
+
+  /// Removes every entry. Notifies whole-map listeners and listeners of every
+  /// key that was removed. Does nothing if the map is already empty.
+  void clear() {
+    final current = rawValue;
+    if (current.isEmpty) return;
+
+    final keys = current.keys.toList();
+    value = <K, V>{};
+    for (final key in keys) {
+      notifyField(key);
+    }
+  }
+
+  /// Whether [key] is present. Tracked per key (and for the map as a whole).
+  bool containsKey(K key) {
+    RxStack.registerField(this, key);
+    return value.containsKey(key);
+  }
+
+  /// Number of entries. Tracked as a whole-map read.
+  int get length => value.length;
 }

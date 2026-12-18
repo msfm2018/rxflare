@@ -1,6 +1,7 @@
 import '../collections/rx_list.dart';
 import '../collections/rx_map.dart';
 import '../collections/rx_set.dart';
+import 'rx_batch.dart';
 import 'rx_state.dart';
 
 /// ==============================
@@ -10,7 +11,7 @@ import 'rx_state.dart';
 /// Converts any value into an [RxState].
 ///
 /// This is the primary entry point for creating reactive state.
-/// Use `.rx` for new code. The legacy `.rx` getter remains available
+/// Use `.rx` for new code. The legacy `.obs` getter remains available
 /// as a deprecated compatibility alias.
 ///
 /// Example:
@@ -43,9 +44,13 @@ extension RxBoolExtension on RxState<bool> {
   /// Toggles the boolean value and triggers UI update.
   ///
   /// Returns the new boolean value.
+  ///
+  /// The current value is read untracked, so calling this inside an `Rx`
+  /// builder, [computed] or `effect` does not subscribe it to this state.
   bool toggle() {
-    value = !value;
-    return value;
+    final next = !untracked(() => value);
+    value = next;
+    return next;
   }
 }
 
@@ -72,18 +77,21 @@ typedef RxNotifier<T> = RxState<T>;
 /// A List wrapped with `.rx` remains an [RxState<List<T>>]. For
 /// index-level collection reactivity, use `.rxList` instead.
 extension RxListToState<T> on RxState<List<T>> {
+  /// The list without registering a reactive dependency (used by mutators).
+  List<T> get _untrackedList => untracked(() => value);
+
   /// Returns whether the list contains [element].
   bool contains(T element) => value.contains(element);
 
   /// Adds [element] and triggers a refresh.
   void add(T element) {
-    value.add(element);
+    _untrackedList.add(element);
     refresh();
   }
 
   /// Removes [element] and triggers a refresh.
   void remove(T element) {
-    value.remove(element);
+    _untrackedList.remove(element);
     refresh();
   }
 

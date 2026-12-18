@@ -96,18 +96,38 @@ class RxBatch {
     _pendingGlobal.clear();
     _pendingFields.clear();
 
+    // The pending sets are already cleared, so a listener that throws must not
+    // abort the flush: every remaining state would silently miss its update.
+    // Notify everything, then rethrow the first error.
+    Object? firstError;
+    StackTrace? firstStack;
+    void guarded(void Function() notify) {
+      try {
+        notify();
+      } catch (e, s) {
+        if (firstError == null) {
+          firstError = e;
+          firstStack = s;
+        }
+      }
+    }
+
     // Field notifications first (more specific).
     fields.forEach((state, fieldSet) {
       if (state.isDisposed) return;
       for (final f in fieldSet) {
-        state.notifyFieldNow(f);
+        guarded(() => state.notifyFieldNow(f));
       }
     });
 
     // Global notifications once per state that had a full-value write.
     for (final state in globals) {
       if (state.isDisposed) continue;
-      state.notifyListenersNow();
+      guarded(state.notifyListenersNow);
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStack!);
     }
   }
 }

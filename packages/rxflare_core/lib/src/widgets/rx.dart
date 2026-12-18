@@ -176,9 +176,10 @@ class _RxState extends State<Rx> {
       result = widget.builder();
     } finally {
       RxStack.pop();
+      // Reconcile subscriptions even when the builder throws, so we never keep
+      // listening to stale dependencies nor miss the ones read before the error.
+      _updateListeners(ctx);
     }
-
-    _updateListeners(ctx);
 
     RxDebug.log(
       "Rx dependencies tracked: "
