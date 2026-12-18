@@ -72,6 +72,43 @@ void main() {
       expect(map['a'], isNull);
     });
 
+    test('remove notifies all listeners before rethrowing first error', () {
+      final map = RxMap<String, int>({'a': 1, 'b': 2});
+      final error = StateError('global listener failed');
+      var laterGlobalCalls = 0;
+      var laterFieldCalls = 0;
+
+      map.bind((_) => throw error);
+      map.bind((_) => laterGlobalCalls++);
+      map.addFieldListener('a', (_) => throw StateError('field failed'));
+      map.addFieldListener('a', (_) => laterFieldCalls++);
+
+      expect(() => map.remove('a'), throwsA(same(error)));
+      expect(map.value, {'b': 2});
+      expect(laterGlobalCalls, 1);
+      expect(laterFieldCalls, 1);
+    });
+
+    test('clear notifies every removed key before rethrowing first error', () {
+      final map = RxMap<String, int>({'a': 1, 'b': 2});
+      final error = StateError('global listener failed');
+      var laterGlobalCalls = 0;
+      var fieldACalls = 0;
+      var fieldBCalls = 0;
+
+      map.bind((_) => throw error);
+      map.bind((_) => laterGlobalCalls++);
+      map.addFieldListener('a', (_) => throw StateError('field a failed'));
+      map.addFieldListener('a', (_) => fieldACalls++);
+      map.addFieldListener('b', (_) => fieldBCalls++);
+
+      expect(() => map.clear(), throwsA(same(error)));
+      expect(map.value, isEmpty);
+      expect(laterGlobalCalls, 1);
+      expect(fieldACalls, 1);
+      expect(fieldBCalls, 1);
+    });
+
     test('containsKey is reactive', () {
       final map = RxMap<String, int>({'a': 1});
       expect(map.containsKey('a'), isTrue);
