@@ -106,8 +106,27 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
     final removed = current[key];
     final newMap = Map<K, V>.of(current)..remove(key);
 
-    value = newMap;
-    notifyField(key);
+    Object? firstError;
+    StackTrace? firstStackTrace;
+
+    try {
+      value = newMap;
+    } catch (error, stackTrace) {
+      firstError = error;
+      firstStackTrace = stackTrace;
+    }
+
+    try {
+      notifyField(key);
+    } catch (error, stackTrace) {
+      firstError ??= error;
+      firstStackTrace ??= stackTrace;
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStackTrace!);
+    }
+
     return removed;
   }
 
@@ -118,9 +137,28 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
     if (current.isEmpty) return;
 
     final keys = current.keys.toList();
-    value = <K, V>{};
+
+    Object? firstError;
+    StackTrace? firstStackTrace;
+
+    try {
+      value = <K, V>{};
+    } catch (error, stackTrace) {
+      firstError = error;
+      firstStackTrace = stackTrace;
+    }
+
     for (final key in keys) {
-      notifyField(key);
+      try {
+        notifyField(key);
+      } catch (error, stackTrace) {
+        firstError ??= error;
+        firstStackTrace ??= stackTrace;
+      }
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStackTrace!);
     }
   }
 
