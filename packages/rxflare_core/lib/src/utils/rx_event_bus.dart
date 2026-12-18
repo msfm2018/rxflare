@@ -290,7 +290,8 @@ class RxEventBus {
         // Take an eager snapshot. Do not keep a lazy Iterable tied to the
         // live listener list: callbacks may unregister listeners while dispatch
         // is in progress.
-        final listeners = List<_EventWrapper>.of(registered);
+        final listeners = List<_EventWrapper>.of(registered,
+          growable: false,);
 
         RxDebug.log(" Distribution event ${task.eventID} (${task.priority})");
 
