@@ -687,8 +687,8 @@ class RxState<T> implements Disposable {
       // Iterate over a snapshot (newest first, as before) so a listener can
       // add/remove listeners or dispose this state while we are notifying.
       final snapshot = List<void Function(dynamic)>.of(registered);
-      var expectedLength = snapshot.length;
-      var mutated = false;
+      // var expectedLength = snapshot.length;
+      // var mutated = false;
 
       for (var i = snapshot.length - 1; i >= 0; i--) {
         final listener = snapshot[i];
@@ -705,10 +705,10 @@ class RxState<T> implements Disposable {
           }
         }
 
-        if (registered.length != expectedLength) {
-          mutated = true;
-          expectedLength = registered.length;
-        }
+        // if (registered.length != expectedLength) {
+        //   // mutated = true;
+        //   expectedLength = registered.length;
+        // }
       }
     }
 
