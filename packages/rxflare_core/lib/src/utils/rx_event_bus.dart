@@ -287,14 +287,21 @@ class RxEventBus {
         // themselves while the event is being delivered, and mutating the live
         // list during iteration used to throw ConcurrentModificationError.
         // A listener removed by an earlier callback is skipped.
-        final listeners = List<_EventWrapper>.of(registered)
-            .where(registered.contains);
+        // Take an eager snapshot. Do not keep a lazy Iterable tied to the
+        // live listener list: callbacks may unregister listeners while dispatch
+        // is in progress.
+        final listeners = List<_EventWrapper>.of(registered);
 
         RxDebug.log(" Distribution event ${task.eventID} (${task.priority})");
 
         if (task.parallel) {
+          // Resolve membership before starting parallel callbacks. This keeps
+          // the dispatch set deterministic while still skipping listeners
+          // removed before dispatch begins.
+          final parallelListeners =
+              listeners.where(registered.contains).toList(growable: false);
           await Future.wait(
-            listeners.map((e) async {
+            parallelListeners.map((e) async {
               try {
                 await e.wrapperCallback(task.eventID, task.uuid, task.data);
               } catch (e, s) {
@@ -303,7 +310,7 @@ class RxEventBus {
             }).toList(),
           );
         } else {
-          for (final e in listeners.toList()) {
+          for (final e in listeners) {
             if (!registered.contains(e)) continue;
             try {
               await e.wrapperCallback(task.eventID, task.uuid, task.data);
