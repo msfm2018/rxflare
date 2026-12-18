@@ -249,7 +249,14 @@ class RxState<T> implements Disposable {
   ///
   /// [field]: Map key or List index.
   /// [newValue]: New value to assign.
-  void updateField<K extends Object>(K field, Object? newValue) {
+  /// [mapCopier]: Optional typed Map copier. Provide this when the Map's
+  /// runtime generic type cannot be preserved by the default copier, such as
+  /// [Map<String, int>] or [Map<int, String>].
+  void updateField<K extends Object>(
+    K field,
+    Object? newValue, {
+    Map Function(Map source)? mapCopier,
+  }) {
     if (_disposed) return;
     final current = _value;
     if (current == null) {
@@ -261,18 +268,25 @@ class RxState<T> implements Disposable {
       final oldFieldValue = current[field];
       if (deepEquals(oldFieldValue, newValue)) return;
 
-      final copy = _copyMap(current, allowNullValues: newValue == null);
-      copy[field] = newValue;
+      final copy = mapCopier?.call(current) ??
+          _copyMap(current, allowNullValues: newValue == null);
 
-      if (copy is! T) {
-        RxDebug.log(
-          'RxState(${name ?? id}): Cannot safely update Map field $field. '
-          'The copied Map type ${copy.runtimeType} is incompatible with $T. '
-          'Use value replacement with a correctly typed Map instead.',
+      if (identical(copy, current)) {
+        throw ArgumentError(
+          'mapCopier must return a new Map instance; mutating the current '
+          'Map would invalidate previous snapshots.',
         );
-        return;
       }
 
+      if (copy is! T) {
+        throw UnsupportedError(
+          'RxState(${name ?? id}): Cannot safely copy Map field $field. '
+          'The copied Map type ${copy.runtimeType} is incompatible with $T. '
+          'Provide mapCopier that returns the correctly typed Map.',
+        );
+      }
+
+      copy[field] = newValue;
       _setFieldValue(copy as T, field);
       return;
     }
