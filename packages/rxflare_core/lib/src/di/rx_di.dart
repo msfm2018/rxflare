@@ -118,8 +118,9 @@ class RxDI {
 
   /// Removes a dependency from the container.
   ///
-  /// If the instance implements [Disposable],
-  /// its dispose method will be called automatically.
+  /// If the instance implements [Disposable], its dispose method is called
+  /// by default. Set [dispose] to false when moving the same instance between
+  /// registrations without ending its lifetime.
 
   static void delete<T>({String? name, bool dispose = true}) {
     final key = RxKey(T, name);
