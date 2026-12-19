@@ -524,8 +524,23 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
   // =======================================================
 
   void _cancelCurrentRequest() {
-    _cancelToken?.cancel();
+    final token = _cancelToken;
     _cancelToken = null;
+
+    try {
+      token?.cancel();
+    } catch (error, stack) {
+      // Cancellation hooks are user code. A throwing hook must not interrupt
+      // request replacement or prevent dispose() from releasing resources.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'rxflare_core',
+          context: ErrorDescription('while canceling an RxFuture request'),
+        ),
+      );
+    }
   }
 
   bool _isRequestValid(int requestId, CancelToken token) {
