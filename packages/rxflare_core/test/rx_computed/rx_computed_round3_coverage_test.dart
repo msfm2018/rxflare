@@ -55,11 +55,11 @@ void main() {
       expect(computations, 1);
 
       computations = 0;
-      fields.updateField('a', 10);
+      fields.updateField('a', 10, mapCopier: (source) => Map<String, int>.of(source.cast<String, int>()));
       await _flush();
       expect(computations, 0);
 
-      fields.updateField('b', 20);
+      fields.updateField('b', 20, mapCopier: (source) => Map<String, int>.of(source.cast<String, int>()));
       await _flush();
       expect(result.value, 20);
       expect(computations, 1);
