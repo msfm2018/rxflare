@@ -1,4 +1,12 @@
 # Changelog
+
+## [2.1.1] - 2026-12-19
+
+### Fixed
+
+- Kept the umbrella package's compatible `rxflare_core ^2.1.0` constraint; it
+  accepts the 2.1.1 patch release without requiring it to be published before
+  the monorepo CI can resolve dependencies.
 ## [2.1.0]
 
 ### Fixed

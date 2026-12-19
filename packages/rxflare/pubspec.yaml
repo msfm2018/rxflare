@@ -1,6 +1,6 @@
 name: rxflare
 description: Reactive state management for Flutter with field-level updates, routing, and i18n. Umbrella package over rxflare_core, rxflare_router, and rxflare_i18n.
-version: 2.1.0
+version: 2.1.1
 homepage: https://github.com/msfm2018/rxflare
 repository: https://github.com/msfm2018/rxflare
 issue_tracker: https://github.com/msfm2018/rxflare/issues
