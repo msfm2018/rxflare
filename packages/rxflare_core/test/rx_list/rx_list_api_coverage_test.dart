@@ -104,6 +104,19 @@ void main() {
       list.dispose();
     });
 
+    test('updateAt with global notification does not double-notify indexes', () {
+      final list = RxList<int>([10, 20]);
+      var fieldCalls = 0;
+      final cancel = list.listenByKey(1, (_) => fieldCalls++);
+      fieldCalls = 0;
+
+      list.updateAt(0, 11, notifyGlobal: true);
+
+      expect(fieldCalls, 1);
+      cancel();
+      list.dispose();
+    });
+
     test('bulk update methods do nothing when no element changes', () {
       final list = RxList<int>([1, 2, 3]);
       var calls = 0;
