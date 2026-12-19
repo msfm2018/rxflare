@@ -36,6 +36,22 @@ class _Recorder implements Disposable {
   void dispose() => events.add(id);
 }
 
+class _ValueEqualDisposable implements Disposable {
+  _ValueEqualDisposable(this.id, this.events);
+
+  final int id;
+  final List<int> events;
+
+  @override
+  void dispose() => events.add(id);
+
+  @override
+  bool operator ==(Object other) => other is _ValueEqualDisposable;
+
+  @override
+  int get hashCode => 1;
+}
+
 class _ThrowingDisposable implements Disposable {
   @override
   void dispose() => throw StateError('dispose failed');
@@ -50,6 +66,22 @@ void main() {
 
     await tester.pumpWidget(_Host(onReady: (state) {
       state.add(first);
+      state.add(first);
+      state.add(second);
+    }));
+
+    await tester.pumpWidget(const SizedBox());
+
+    expect(events, [2, 1]);
+  });
+
+  testWidgets('distinct value-equal disposables are both released',
+      (tester) async {
+    final events = <int>[];
+    final first = _ValueEqualDisposable(1, events);
+    final second = _ValueEqualDisposable(2, events);
+
+    await tester.pumpWidget(_Host(onReady: (state) {
       state.add(first);
       state.add(second);
     }));
