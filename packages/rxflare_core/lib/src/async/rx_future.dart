@@ -282,25 +282,41 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
     _cancelToken = token;
 
+    T result;
     try {
       // Loading notifications can invoke user listeners synchronously. Keep
       // this inside the request lifecycle so a throwing listener cannot leak
       // the concurrency slot allocated above.
       _setLoadingState();
 
-      final result = await _runWithRetry(token);
-
-      if (!_isRequestValid(currentRequestId, token)) {
-        return;
-      }
-
-      _onSuccess(result);
+      result = await _runWithRetry(token);
     } catch (e, s) {
       if (!_isRequestValid(currentRequestId, token)) {
         return;
       }
 
       _onError(e, s);
+      return;
+    }
+
+    if (!_isRequestValid(currentRequestId, token)) {
+      return;
+    }
+
+    // Publish outside the loader error handler. RxState notifies listeners
+    // synchronously, so a subscriber exception here must not be mistaken for
+    // a loader failure or overwrite a successful result with a soft error.
+    try {
+      _onSuccess(result);
+    } catch (e, s) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: s,
+          library: 'rxflare_core',
+          context: ErrorDescription('while notifying RxFuture success listeners'),
+        ),
+      );
     } finally {
       _runningRequests--;
 
