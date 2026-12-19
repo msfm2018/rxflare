@@ -153,5 +153,27 @@ void main() {
       expect(result.value, 2);
       source.dispose();
     });
+    test('reentrant dependency changes are not lost during recomputation', () {
+      final source = RxState<int>(0);
+      var mutateDuringCompute = false;
+
+      final result = computed(() {
+        final value = source.value;
+        if (mutateDuringCompute && value == 1) {
+          source.value = 2;
+        }
+        return value;
+      });
+
+      mutateDuringCompute = true;
+      source.value = 1;
+
+      expect(source.value, 2);
+      expect(result.value, 2);
+
+      result.dispose();
+      source.dispose();
+    });
+
   });
 }
