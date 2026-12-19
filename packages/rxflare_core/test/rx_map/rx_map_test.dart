@@ -21,6 +21,18 @@ void main() {
       expect(map.value, {'a': 1, 'b': 2});
     });
 
+    test('mutations after dispose are ignored consistently', () {
+      final map = RxMap<String, int>({'a': 1});
+      map.dispose();
+
+      map['a'] = 2;
+      map['b'] = 3;
+      expect(map.remove('a'), isNull);
+      map.clear();
+
+      expect(map.value, {'a': 1});
+    });
+
     test('operator []= updates existing key (field-scoped)', () {
       final map = RxMap<String, int>({'a': 1});
       final fieldValues = <int>[];
