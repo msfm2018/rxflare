@@ -299,14 +299,14 @@ void main() {
         await _flush();
         expect(calls, 2);
 
-        second.complete(2);
-        await _flush();
-        expect(future.data, 2);
-
+        // Leave the second loader active so dispose() must cancel its token.
         future.dispose();
         expect(future.isDisposed, isTrue);
         expect(secondToken!.isCanceled, isTrue);
         expect(reportedErrors, hasLength(2));
+
+        second.complete(2);
+        await _flush();
       } finally {
         FlutterError.onError = previousFlutterHandler;
         future.dispose();
