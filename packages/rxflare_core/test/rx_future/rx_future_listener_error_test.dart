@@ -89,5 +89,53 @@ void main() {
         FlutterError.onError = previousFlutterHandler;
       }
     });
+
+    test('a throwing cache listener does not suppress stale revalidation',
+        () async {
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async => ++calls,
+        enableCache: true,
+        staleTime: Duration.zero,
+        skipInitialRequest: true,
+      );
+      final previousFlutterHandler = FlutterError.onError;
+      FlutterErrorDetails? reportedError;
+      FlutterError.onError = (details) {
+        reportedError = details;
+      };
+
+      try {
+        future.refresh(force: true);
+        await _flush();
+        expect(future.data, 1);
+
+        // Keep the cache while making the visible snapshot differ, so cache
+        // restoration notifies the listener below.
+        future.value = const AsyncSnapshot.nothing();
+        var thrown = false;
+        future.bind((snapshot) {
+          if (!thrown &&
+              snapshot.connectionState == ConnectionState.done &&
+              snapshot.hasData) {
+            thrown = true;
+            throw StateError('cache listener failed');
+          }
+        });
+
+        future.refresh();
+        await _flush();
+
+        expect(thrown, isTrue);
+        expect(calls, 2,
+            reason: 'stale cache must still trigger network revalidation');
+        expect(future.data, 2);
+        expect(future.hasSoftError, isFalse);
+        expect(reportedError?.exception, isA<StateError>());
+      } finally {
+        future.dispose();
+        FlutterError.onError = previousFlutterHandler;
+      }
+    });
   });
 }
