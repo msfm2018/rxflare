@@ -371,7 +371,20 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
     _isPolling = false;
 
-    globalOnError?.call(error, stack);
+    try {
+      globalOnError?.call(error, stack);
+    } catch (handlerError, handlerStack) {
+      // A user-provided error handler must not prevent the failed request
+      // from publishing its terminal snapshot.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: handlerError,
+          stack: handlerStack,
+          library: 'rxflare_core',
+          context: ErrorDescription('while reporting an RxFuture error'),
+        ),
+      );
+    }
 
     // soft error
     if (hasData) {
