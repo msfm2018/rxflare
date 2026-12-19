@@ -81,6 +81,7 @@ class RxList<T> extends RxState<List<T>> {
   /// will be notified via [notifyField].
 
   void operator []=(int index, T newValue) {
+    if (isDisposed) return;
     final oldValue = rawValue[index];
 
     if (deepEquals(oldValue, newValue)) {
@@ -143,6 +144,8 @@ class RxList<T> extends RxState<List<T>> {
     bool Function(T element) test,
     T Function(T element) update,
   ) {
+    if (isDisposed) return;
+
     final newList = List<T>.of(rawValue);
     final changedIndexes = <int>[];
 
@@ -170,6 +173,8 @@ class RxList<T> extends RxState<List<T>> {
   /// Only triggers field-level notifications for indexes whose values
   /// actually changed. Global listeners are not notified.
   void replaceWhere(bool Function(T element) test, T newValue) {
+    if (isDisposed) return;
+
     final newList = List<T>.of(rawValue);
     final changedIndexes = <int>[];
 
@@ -249,6 +254,8 @@ class RxList<T> extends RxState<List<T>> {
   /// depending on implementation in [RxState].
 
   void updateAt(int index, T newValue, {bool notifyGlobal = false}) {
+    if (isDisposed) return;
+
     final oldValue = rawValue[index];
 
     if (deepEquals(oldValue, newValue)) {
@@ -271,6 +278,8 @@ class RxList<T> extends RxState<List<T>> {
   /// This creates a new list instance to maintain immutability guarantees
   /// required by the reactive system.
   void add(T item) {
+    if (isDisposed) return;
+
     final firstNewIndex = rawValue.length;
     final newList = List<T>.of(rawValue)..add(item);
 
@@ -285,6 +294,8 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// This creates a new list instance to ensure reactivity.
   void addAll(Iterable<T> items) {
+    if (isDisposed) return;
+
     final firstNewIndex = rawValue.length;
     final newList = List<T>.of(rawValue)..addAll(items);
     if (newList.length == firstNewIndex) return;
@@ -300,6 +311,8 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// A new list instance is created to trigger reactive updates.
   void insert(int index, T item) {
+    if (isDisposed) return;
+
     final newList = List<T>.of(rawValue)..insert(index, item);
     _replaceStructure(
       newList,
@@ -373,6 +386,8 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// Resets the list to an empty state and notifies listeners.
   void clear() {
+    if (isDisposed) return;
+
     final oldLength = rawValue.length;
     if (oldLength == 0) return;
     _replaceStructure(<T>[], 0, lastAffectedIndex: oldLength);
@@ -384,6 +399,8 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// Throws [RangeError] if index is out of bounds.
   void removeAt(int index) {
+    if (isDisposed) return;
+
     final newList = List<T>.of(rawValue)..removeAt(index);
 
     _replaceStructure(

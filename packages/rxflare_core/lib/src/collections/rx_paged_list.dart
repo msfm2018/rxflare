@@ -185,8 +185,16 @@ class RxPagedList<T> extends RxState<int> {
   Future<void> retryPage(int page) {
     if (isDisposed || page < 0) return Future<void>.value();
     _errors.remove(page);
-    _notifyRange(page * pageSize, (page + 1) * pageSize); // 让行从"错误"切回"加载中"
-    return ensureLoaded(page * pageSize);
+    final request = ensureLoaded(page * pageSize);
+    try {
+      _notifyRange(
+        page * pageSize,
+        (page + 1) * pageSize,
+      ); // 让行从"错误"切回"加载中"
+    } catch (e, s) {
+      RxDebug.log('RxPagedList retryPage notification failed: $e\\n$s');
+    }
+    return request;
   }
 
   /// 清空缓存并重新加载（下拉刷新、筛选条件变化时调用）。
@@ -205,12 +213,24 @@ class RxPagedList<T> extends RxState<int> {
     if (!_totalKnown) {
       _knownLength = 0;
       _hasMore = true;
-      _syncLength();
+      try {
+        _syncLength();
+      } catch (e, s) {
+        RxDebug.log('RxPagedList invalidate length notification failed: $e\\n$s');
+      }
     }
 
     final first = ensureLoaded(0);
-    _notifyAllWatched(); // 让可见行重建并重新请求自己需要的页
-    refresh(); // 全局通知（条数等）
+    try {
+      _notifyAllWatched(); // 让可见行重建并重新请求自己需要的页
+    } catch (e, s) {
+      RxDebug.log('RxPagedList invalidate row notification failed: $e\\n$s');
+    }
+    try {
+      refresh(); // 全局通知（条数等）
+    } catch (e, s) {
+      RxDebug.log('RxPagedList invalidate global notification failed: $e\\n$s');
+    }
     return first;
   }
 
@@ -278,7 +298,11 @@ class RxPagedList<T> extends RxState<int> {
   /// 登记一个页加载请求。只做登记，不会同步调用 loader（避免在 build 期间发请求）。
   void _ensure(int pageNo, {bool force = false}) {
     if (isDisposed || pageNo < 0) return;
-    if (_cache.containsKey(pageNo) || _pending.contains(pageNo)) return;
+    if (_cache.containsKey(pageNo)) return;
+    if (_pending.contains(pageNo)) {
+      if (force) _forced.add(pageNo);
+      return;
+    }
     if (!force) {
       if (_errors.containsKey(pageNo)) return; // 失败的页只能手动 retryPage
       if (!_inRange(pageNo * pageSize)) return;
@@ -349,17 +373,45 @@ class RxPagedList<T> extends RxState<int> {
     _pending.remove(pageNo);
     _forced.remove(pageNo);
 
-    if (result != null) {
-      _errors.remove(pageNo);
-      _apply(pageNo, result);
-    } else {
-      _errors[pageNo] = error!;
-      RxDebug.log('RxPagedList page $pageNo failed: $error');
+    Object? notificationError;
+    StackTrace? notificationStack;
+
+    try {
+      if (result != null) {
+        _errors.remove(pageNo);
+        _apply(pageNo, result);
+      } else {
+        _errors[pageNo] = error!;
+        RxDebug.log('RxPagedList page $pageNo failed: $error');
+      }
+    } catch (e, s) {
+      // State listeners run synchronously and may throw while the page is
+      // being applied. Keep the load lifecycle moving even in that case.
+      notificationError = e;
+      notificationStack = s;
     }
 
-    _notifyRange(pageNo * pageSize, (pageNo + 1) * pageSize);
-    _completeWaiters(pageNo);
-    _pump();
+    try {
+      _notifyRange(pageNo * pageSize, (pageNo + 1) * pageSize);
+    } catch (e, s) {
+      notificationError ??= e;
+      notificationStack ??= s;
+    } finally {
+      // A listener exception must never strand ensureLoaded waiters or stop
+      // queued pages from being pumped.
+      try {
+        _completeWaiters(pageNo);
+      } finally {
+        _pump();
+      }
+    }
+
+    if (notificationError != null) {
+      RxDebug.log(
+        'RxPagedList page $pageNo notification failed: '
+        '$notificationError\n$notificationStack',
+      );
+    }
   }
 
   void _apply(int pageNo, PageResult<T> res) {
@@ -378,8 +430,12 @@ class RxPagedList<T> extends RxState<int> {
       }
     }
 
-    _syncLength();
-    _evict(keep: pageNo);
+    try {
+      _syncLength();
+    } finally {
+      // A throwing global length listener must not skip cache maintenance.
+      _evict(keep: pageNo);
+    }
   }
 
   void _syncLength() {
@@ -409,14 +465,34 @@ class RxPagedList<T> extends RxState<int> {
       for (final k in _watched.keys)
         if (k is int && k >= start && k < end) k,
     ];
+    Object? firstError;
+    StackTrace? firstStack;
     for (final i in hits) {
-      notifyField(i);
+      try {
+        notifyField(i);
+      } catch (e, s) {
+        firstError ??= e;
+        firstStack ??= s;
+      }
+    }
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
     }
   }
 
   void _notifyAllWatched() {
+    Object? firstError;
+    StackTrace? firstStack;
     for (final k in _watched.keys.toList()) {
-      notifyField(k);
+      try {
+        notifyField(k);
+      } catch (e, s) {
+        firstError ??= e;
+        firstStack ??= s;
+      }
+    }
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
     }
   }
 
