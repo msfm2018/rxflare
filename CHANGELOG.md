@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.4] - 2026-12-19
+
+### Fixed
+
+- `rxflare_core`: preserve reentrant `RxComputed` refreshes when dependencies change during recomputation.
+- `rxflare_core`: harden `RxState.runAsyncWithStatus` callback error handling and preserve original async operation failures.
+
+
 ## [2.1.3] - 2026-12-19
 
 ### Fixed
