@@ -17,8 +17,9 @@ class RxList<T> extends RxState<List<T>> {
   RxList(List<T> initial) : super(List<T>.of(initial));
 
   /// Replaces the list after a structural mutation and notifies index readers
-  /// at or after [firstAffectedIndex]. Whole-list assignments intentionally
-  /// remain global-only to preserve the fine-grained update contract.
+  /// in the affected range [firstAffectedIndex, lastAffectedIndex). When the
+  /// upper bound is omitted, all registered indexes at or after the first
+  /// affected index are notified. Whole-list assignments remain global-only.
   void _replaceStructure(
     List<T> newList,
     int firstAffectedIndex, {
@@ -258,8 +259,7 @@ class RxList<T> extends RxState<List<T>> {
     newList[index] = newValue;
 
     if (notifyGlobal) {
-      // The RxList value setter also notifies all subscribed indexes because
-      // replacing the list may affect more than the explicitly updated index.
+      // Whole-list replacement intentionally notifies global listeners only.
       value = newList;
     } else {
       updateFieldValue(newList, index);
