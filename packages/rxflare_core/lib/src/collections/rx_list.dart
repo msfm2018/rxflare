@@ -294,6 +294,8 @@ class RxList<T> extends RxState<List<T>> {
   /// Returns `true` if the item was removed, otherwise `false`.
   /// A new list instance is assigned if removal succeeds.
   bool remove(T item) {
+    if (isDisposed) return false;
+
     final newList = List<T>.of(rawValue);
     final index = newList.indexOf(item);
     if (index >= 0) {
@@ -319,6 +321,8 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// A new list instance is created to notify listeners.
   void removeWhere(bool Function(T) test) {
+    if (isDisposed) return;
+
     final newList = <T>[];
     var firstAffectedIndex = -1;
 
