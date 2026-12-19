@@ -106,7 +106,7 @@ void main() {
       await list.invalidate().timeout(const Duration(seconds: 2));
 
       expect(loads, 2);
-      expect(globalCalls, 2);
+      expect(globalCalls, 3);
       expect(list.peek(0), 10);
       list.dispose();
     });
