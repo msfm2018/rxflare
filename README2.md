@@ -9,7 +9,7 @@ A lightweight reactive state management library for Flutter, built for high-perf
 
 ```yaml
 dependencies:
-  rxflare: ^2.0.0
+  rxflare: ^2.1.0
 ```
 
 rxflare helps Flutter applications build reactive state with less boilerplate and more precise UI updates.
@@ -47,7 +47,7 @@ No manual subscription or listener registration is required.
 
 ## 2. Packages
 
-Starting from 2.0.0, rxflare adopts a modular multi-package architecture.
+Starting from 2.1.0, rxflare adopts a modular multi-package architecture.
 
 Each package has a clearly defined responsibility.
 
@@ -64,14 +64,14 @@ For most applications, use the umbrella package:
 
 ```yaml
 dependencies:
-  rxflare: ^2.0.0
+  rxflare: ^2.1.0
 ```
 
 If you only need reactive state management, install the core package:
 
 ```yaml
 dependencies:
-  rxflare_core: ^2.0.0
+  rxflare_core: ^2.1.0
 ```
 
 You can also install routing and internationalization independently.
@@ -769,7 +769,7 @@ Version 2.0 introduces a modular package architecture and several API changes.
 
 | Change | Action |
 |---|---|
-| Package split | Use `rxflare: ^2.0.0` or install individual packages |
+| Package split | Use `rxflare: ^2.1.0` or install individual packages |
 | Core state management | Use `rxflare_core` |
 | Routing | Use `rxflare_router` |
 | Internationalization | Use `rxflare_i18n` |
