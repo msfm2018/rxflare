@@ -390,6 +390,30 @@ class RxState<T> implements Disposable {
     RxBatch.scheduleField(this, field);
   }
 
+  /// Notifies every currently registered field dependency.
+  ///
+  /// Collection subclasses use this when a structural mutation can change
+  /// multiple indexed/keyed reads at once. Notifications still respect [batch].
+  @protected
+  void notifyAllFields() {
+    final fields = _fieldListeners.keys.toList(growable: false);
+    Object? firstError;
+    StackTrace? firstStack;
+
+    for (final field in fields) {
+      try {
+        RxBatch.scheduleField(this, field);
+      } catch (error, stackTrace) {
+        firstError ??= error;
+        firstStack ??= stackTrace;
+      }
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
+    }
+  }
+
   /// Immediately notifies field listeners (used by the batch flusher).
   ///
   /// Intended for [RxBatch] and framework internals; app code should prefer
