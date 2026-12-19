@@ -121,17 +121,17 @@ class RxDI {
   /// If the instance implements [Disposable],
   /// its dispose method will be called automatically.
 
-  static void delete<T>({String? name}) {
+  static void delete<T>({String? name, bool dispose = true}) {
     final key = RxKey(T, name);
 
-    final instance = _singletonMap[key];
+    // Remove registrations before running user disposal code. If dispose()
+    // throws, the dependency must not remain discoverable in the container.
+    final instance = _singletonMap.remove(key);
+    _factoryMap.remove(key);
 
-    if (instance is Disposable) {
+    if (dispose && instance is Disposable) {
       instance.dispose();
     }
-
-    _singletonMap.remove(key);
-    _factoryMap.remove(key);
   }
 }
 
