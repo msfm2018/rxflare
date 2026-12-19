@@ -82,7 +82,7 @@ class RxList<T> extends RxState<List<T>> {
 
   void operator []=(int index, T newValue) {
     if (isDisposed) return;
-n    final oldValue = rawValue[index];
+    final oldValue = rawValue[index];
 
     if (deepEquals(oldValue, newValue)) {
       return;
