@@ -318,11 +318,21 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// A new list instance is created to notify listeners.
   void removeWhere(bool Function(T) test) {
-    final newList = List<T>.of(rawValue);
-    final firstAffectedIndex = newList.indexWhere(test);
-    if (firstAffectedIndex < 0) return;
+    final newList = <T>[];
+    var firstAffectedIndex = -1;
 
-    newList.removeWhere(test);
+    for (var index = 0; index < rawValue.length; index++) {
+      final item = rawValue[index];
+      if (test(item)) {
+        firstAffectedIndex = firstAffectedIndex < 0
+            ? index
+            : firstAffectedIndex;
+      } else {
+        newList.add(item);
+      }
+    }
+
+    if (firstAffectedIndex < 0) return;
     _replaceStructure(newList, firstAffectedIndex);
   }
 
