@@ -80,7 +80,9 @@ mixin RxAutoDispose<T extends StatefulWidget> on State<T> {
       disposable.dispose();
       return;
     }
-    if (!_disposables.contains(disposable)) {
+    // Resource ownership is instance-based. Distinct Disposable objects
+    // may compare equal by value and must still each be disposed.
+    if (!_disposables.any((item) => identical(item, disposable))) {
       _disposables.add(disposable);
     }
   }
