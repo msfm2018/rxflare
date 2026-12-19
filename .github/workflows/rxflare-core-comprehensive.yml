@@ -1,0 +1,46 @@
+name: RxFlare Core Comprehensive Tests
+
+on:
+  push:
+    branches:
+      - "test/**"
+  pull_request:
+    paths:
+      - "packages/rxflare_core/**"
+      - ".github/workflows/rxflare-core-comprehensive.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rxflare-core:
+    name: Analyze and test rxflare_core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/rxflare_core
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests with coverage
+        run: flutter test --coverage --reporter expanded
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rxflare-core-coverage
+          path: packages/rxflare_core/coverage/lcov.info
+          if-no-files-found: ignore
