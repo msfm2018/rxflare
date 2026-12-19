@@ -185,8 +185,16 @@ class RxPagedList<T> extends RxState<int> {
   Future<void> retryPage(int page) {
     if (isDisposed || page < 0) return Future<void>.value();
     _errors.remove(page);
-    _notifyRange(page * pageSize, (page + 1) * pageSize); // 让行从"错误"切回"加载中"
-    return ensureLoaded(page * pageSize);
+    final request = ensureLoaded(page * pageSize);
+    try {
+      _notifyRange(
+        page * pageSize,
+        (page + 1) * pageSize,
+      ); // 让行从"错误"切回"加载中"
+    } catch (e, s) {
+      RxDebug.log('RxPagedList retryPage notification failed: $e\\n$s');
+    }
+    return request;
   }
 
   /// 清空缓存并重新加载（下拉刷新、筛选条件变化时调用）。
@@ -209,8 +217,16 @@ class RxPagedList<T> extends RxState<int> {
     }
 
     final first = ensureLoaded(0);
-    _notifyAllWatched(); // 让可见行重建并重新请求自己需要的页
-    refresh(); // 全局通知（条数等）
+    try {
+      _notifyAllWatched(); // 让可见行重建并重新请求自己需要的页
+    } catch (e, s) {
+      RxDebug.log('RxPagedList invalidate row notification failed: $e\\n$s');
+    }
+    try {
+      refresh(); // 全局通知（条数等）
+    } catch (e, s) {
+      RxDebug.log('RxPagedList invalidate global notification failed: $e\\n$s');
+    }
     return first;
   }
 
@@ -457,8 +473,18 @@ class RxPagedList<T> extends RxState<int> {
   }
 
   void _notifyAllWatched() {
+    Object? firstError;
+    StackTrace? firstStack;
     for (final k in _watched.keys.toList()) {
-      notifyField(k);
+      try {
+        notifyField(k);
+      } catch (e, s) {
+        firstError ??= e;
+        firstStack ??= s;
+      }
+    }
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
     }
   }
 
