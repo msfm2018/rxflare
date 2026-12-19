@@ -304,7 +304,7 @@ class RxList<T> extends RxState<List<T>> {
     _replaceStructure(
       newList,
       index,
-      lastAffectedIndex: newList.length + 1,
+      lastAffectedIndex: newList.length,
     );
   }
 
