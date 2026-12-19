@@ -136,7 +136,14 @@ void main() {
       );
 
       expect(calls, 1);
-      expect(() => state.updateField('count', 1), returnsNormally);
+      expect(
+        () => state.updateField(
+          'count',
+          1,
+          mapCopier: (source) => Map<String, int>.of(source.cast<String, int>()),
+        ),
+        returnsNormally,
+      );
       expect(calls, 1);
       state.dispose();
     });
