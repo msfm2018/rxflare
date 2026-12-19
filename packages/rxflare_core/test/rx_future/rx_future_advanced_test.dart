@@ -159,5 +159,30 @@ void main() {
       expect(future.data, 3);
       future.dispose();
     });
+    test('a throwing loading listener does not leak the request slot',
+        () async {
+      var hasThrown = false;
+      final future = RxFuture<int>(
+        (_) async => 42,
+        skipInitialRequest: true,
+      );
+
+      future.bind((snapshot) {
+        if (!hasThrown && snapshot.connectionState == ConnectionState.waiting) {
+          hasThrown = true;
+          throw StateError('loading listener failed');
+        }
+      });
+
+      future.refresh(force: true);
+      await _flush();
+
+      expect(hasThrown, isTrue);
+      expect(future.isRequesting, isFalse,
+          reason: 'a listener exception must not retain a concurrency slot');
+      expect(future.hasError, isTrue);
+      expect(future.error, isA<StateError>());
+      future.dispose();
+    });
   });
 }
