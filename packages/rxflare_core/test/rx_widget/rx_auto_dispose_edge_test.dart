@@ -61,11 +61,9 @@ void main() {
 
   testWidgets('a throwing disposer does not prevent later cleanup',
       (tester) async {
-    late _HostState host;
     final events = <int>[];
 
     await tester.pumpWidget(_Host(onReady: (state) {
-      host = state;
       state.add(_Recorder(1, events));
       state.add(_ThrowingDisposable());
       state.add(_Recorder(3, events));
@@ -78,14 +76,12 @@ void main() {
 
   testWidgets('RxFuture can be registered for automatic disposal',
       (tester) async {
-    late _HostState host;
     final future = RxFuture<int>(
       (_) => Completer<int>().future,
       skipInitialRequest: true,
     );
 
     await tester.pumpWidget(_Host(onReady: (state) {
-      host = state;
       future.autoDispose(state);
     }));
 
