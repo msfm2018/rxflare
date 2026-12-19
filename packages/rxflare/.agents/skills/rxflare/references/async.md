@@ -33,7 +33,7 @@ final polling = RxFuture<Status>(
 );
 ```
 
-The source also provides `RxFuture.search(...)` (400 ms debounce, keeps previous data) and `RxFuture.poll(...)` (polling factory; default interval 5 seconds). The search factory accepts a list of `RxState` dependencies; listeners are attached during initialization and dependency notifications request a forced refresh. Note that `listen()` emits its current value immediately, so dependency wiring itself can trigger a refresh during construction; inspect request counts if this matters.
+The source also provides `RxFuture.search(...)` (400 ms debounce, keeps previous data) and `RxFuture.poll(...)` (polling factory; default interval 5 seconds). The search factory accepts a list of `RxState` dependencies. Dependency subscriptions do not emit during registration; only subsequent dependency changes request a forced refresh. Therefore, `skipInitialRequest: true` suppresses the initial fetch without disabling later dependency-triggered refreshes.
 
 ## Main configuration
 
@@ -91,7 +91,7 @@ A loader error is represented in the `AsyncSnapshot`; it is not rethrown from th
 ## Important implementation cautions
 
 - The request limit is controlled by `maxConcurrentRequests`; the default is 1.
-- With the default `maxConcurrentRequests: 1`, a forced refresh requested while a request is still running can hit the concurrency-limit early return before the old request is canceled. Do not assume `refresh(force: true)` always preempts an in-flight request; add a focused test before relying on that behavior.
+- With the default `maxConcurrentRequests: 1`, a forced refresh requested while a request is still running is queued. The active loader receives cancellation, but its slot remains occupied until its Future completes; the newest pending refresh then starts.
 - A polling timer skips a tick while a request is active.
 - Cache behavior depends on `enableCache`, `cacheMaxAge`, and `staleTime`; inspect source and tests before relying on stale-while-revalidate timing.
 - Debounce and throttle use timers. In tests, use fake async/time control where appropriate rather than real sleeps.

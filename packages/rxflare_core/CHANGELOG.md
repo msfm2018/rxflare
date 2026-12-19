@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.2] - 2026-12-19
+
+### Fixed
+
+- `RxFuture` dependency subscriptions no longer emit an initial refresh while
+  being registered. This prevents a duplicate constructor request and ensures
+  `skipInitialRequest: true` is respected; subsequent dependency changes still
+  trigger forced refreshes.
+
 ## [2.1.1] - 2026-12-19
 
 ### Fixed
