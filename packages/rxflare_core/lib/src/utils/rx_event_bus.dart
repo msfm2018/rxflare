@@ -384,6 +384,14 @@ class RxEventBus {
       timer.cancel();
     }
     _delayedTimers.clear();
+    // Active dispatches retain references to their listener lists. Empty the
+    // lists before dropping the registry so sequential dispatch can observe
+    // that clearAll() removed the remaining listeners.
+    for (final moduleMap in _listeners.values) {
+      for (final listeners in moduleMap.values) {
+        listeners.clear();
+      }
+    }
     _listeners.clear();
     _sticky.clear();
     _queue.clear();
