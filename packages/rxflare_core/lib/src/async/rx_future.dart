@@ -215,15 +215,16 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
   // request
   // =======================================================
 
-  Future<void> _startRequest() async {
+  Future<void> _startRequest({bool fromQueue = false}) async {
     if (isDisposed) return;
 
-    // throttle
-    if (throttle != null && _throttleTimer != null) {
+    // A queued request already passed the throttle check when it was
+    // requested; do not discard it merely because its slot became free later.
+    if (!fromQueue && throttle != null && _throttleTimer != null) {
       return;
     }
 
-    if (throttle != null) {
+    if (!fromQueue && throttle != null) {
       _throttleTimer = Timer(throttle!, () => _throttleTimer = null);
     }
 
@@ -285,7 +286,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
       if (_requestPending && !isDisposed &&
           _runningRequests < maxConcurrentRequests) {
         _requestPending = false;
-        _startRequest();
+        _startRequest(fromQueue: true);
       }
     }
   }
