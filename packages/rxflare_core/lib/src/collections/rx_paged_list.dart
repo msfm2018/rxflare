@@ -213,7 +213,11 @@ class RxPagedList<T> extends RxState<int> {
     if (!_totalKnown) {
       _knownLength = 0;
       _hasMore = true;
-      _syncLength();
+      try {
+        _syncLength();
+      } catch (e, s) {
+        RxDebug.log('RxPagedList invalidate length notification failed: $e\\n$s');
+      }
     }
 
     final first = ensureLoaded(0);
