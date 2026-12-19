@@ -461,13 +461,33 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
     _isPolling = false;
 
-    value = AsyncSnapshot.withData(ConnectionState.done, _cache as T);
+    Object? listenerError;
+    StackTrace? listenerStack;
+    try {
+      value = AsyncSnapshot.withData(ConnectionState.done, _cache as T);
+    } catch (error, stack) {
+      listenerError = error;
+      listenerStack = stack;
+    }
 
     // stale-while-revalidate
     // Force the revalidation to bypass this still-valid cache entry; otherwise
     // refresh() would restore the same stale cache and recursively refresh it.
+    // Run this even when a cache listener throws, so notification failures
+    // cannot silently suppress the required network revalidation.
     if (_isCacheStale()) {
       refresh(force: true);
+    }
+
+    if (listenerError != null) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: listenerError,
+          stack: listenerStack,
+          library: 'rxflare_core',
+          context: ErrorDescription('while notifying RxFuture cache listeners'),
+        ),
+      );
     }
   }
 
