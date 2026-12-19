@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.3] - 2026-12-19
+
+### Fixed
+
+- `rxflare_core`: `RxEventBus` now delivers cached sticky events whose payload
+  is `null` to late subscribers.
+
 ## [2.1.2] - 2026-12-19
 
 ### Fixed
