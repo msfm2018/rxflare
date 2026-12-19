@@ -516,7 +516,7 @@ class RxState<T> implements Disposable {
       firstError = error;
       firstStack = stack;
       RxDebug.log(
-        "RxState(${name ?? id}) runAsync error: $error\\n$stack",
+        "RxState(${name ?? id}) runAsync error: $error\n$stack",
       );
 
       try {
