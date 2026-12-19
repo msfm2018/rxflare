@@ -1,0 +1,131 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rxflare_core/rxflare_core.dart';
+
+Future<void> _flush() async {
+  await Future<void>.delayed(Duration.zero);
+  await Future<void>.delayed(Duration.zero);
+}
+
+void main() {
+  group('RxFuture advanced state and cache behavior', () {
+    test('keeps previous data while refreshing and after a soft error',
+        () async {
+      final first = Completer<int>();
+      final second = Completer<int>();
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) => ++calls == 1 ? first.future : second.future,
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await _flush();
+      first.complete(10);
+      await _flush();
+      expect(future.data, 10);
+
+      future.refresh(force: true);
+      await _flush();
+      expect(future.isStale, isTrue);
+      expect(future.data, 10);
+
+      second.completeError(StateError('refresh failed'));
+      await _flush();
+
+      expect(future.hasData, isTrue);
+      expect(future.data, 10);
+      expect(future.hasError, isFalse);
+      expect(future.hasSoftError, isTrue);
+      expect(future.lastSoftError, isA<StateError>());
+      future.dispose();
+    });
+
+    test('retries a failed request and publishes the successful result',
+        () async {
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async {
+          calls++;
+          if (calls == 1) throw StateError('temporary failure');
+          return 42;
+        },
+        maxRetries: 1,
+        retryDelay: Duration.zero,
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(calls, 2);
+      expect(future.data, 42);
+      expect(future.hasError, isFalse);
+      future.dispose();
+    });
+
+    test('uses a fresh cache without issuing another request', () async {
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async => ++calls,
+        enableCache: true,
+        staleTime: const Duration(hours: 1),
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await _flush();
+      expect(future.data, 1);
+      expect(future.cacheTime, isNotNull);
+
+      future.refresh();
+      await _flush();
+
+      expect(calls, 1);
+      expect(future.data, 1);
+      future.dispose();
+    });
+
+    test('reset clears snapshot, cache, and soft error state', () async {
+      final future = RxFuture<int>(
+        (_) async => 7,
+        enableCache: true,
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await _flush();
+      expect(future.hasData, isTrue);
+      expect(future.cacheTime, isNotNull);
+
+      future.reset();
+
+      expect(future.value.connectionState, ConnectionState.none);
+      expect(future.hasData, isFalse);
+      expect(future.cacheTime, isNull);
+      expect(future.hasSoftError, isFalse);
+      expect(future.isRefreshing, isFalse);
+      expect(future.isRetrying, isFalse);
+      expect(future.isPolling, isFalse);
+      future.dispose();
+    });
+
+    test('listenState emits when the async snapshot changes', () async {
+      var notifications = 0;
+      final future = RxFuture<int>(
+        (_) async => 3,
+        skipInitialRequest: true,
+      );
+      future.listenState(() => notifications++);
+
+      future.refresh(force: true);
+      await _flush();
+
+      expect(notifications, greaterThan(0));
+      expect(future.data, 3);
+      future.dispose();
+    });
+  });
+}
