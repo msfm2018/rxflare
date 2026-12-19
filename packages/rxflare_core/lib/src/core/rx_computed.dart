@@ -61,6 +61,12 @@ class RxComputed<T> extends RxState<T> {
   /// Prevents recursive recomputation loops.
   bool _computing = false;
 
+  /// Records dependency changes that arrive during an active computation.
+  bool _refreshPending = false;
+
+  /// Records dependency changes that arrive during an active computation.
+  bool _refreshPending = false;
+
   /// Creates a computed reactive value.
   ///
   /// The initial value is evaluated immediately and its dependencies are
@@ -78,26 +84,38 @@ class RxComputed<T> extends RxState<T> {
   // =========================
 
   void _updateValueAndDeps() {
-    if (_computing || isDisposed) return;
+    if (isDisposed) return;
+    if (_computing) {
+      _refreshPending = true;
+      return;
+    }
 
     _computing = true;
-    final context = RxContext();
-
     try {
-      RxStack.push(context);
+      // A dependency can change synchronously while compute() runs or while
+      // the computed value is notifying its own listeners. Do not lose that
+      // refresh: collect the latest dependencies/value again before leaving.
+      do {
+        _refreshPending = false;
+        final context = RxContext();
 
-      late final T newValue;
-      try {
-        newValue = compute();
-      } finally {
-        // Keep dependency tracking aligned with every evaluation, including
-        // failed ones, so later changes can recover a computed value.
-        _updateDeps(context);
-      }
+        RxStack.push(context);
+        try {
+          late final T newValue;
+          try {
+            newValue = compute();
+          } finally {
+            // Keep dependency tracking aligned with every evaluation,
+            // including failed ones, so later changes can recover a value.
+            _updateDeps(context);
+          }
 
-      internalUpdate(newValue);
+          internalUpdate(newValue);
+        } finally {
+          RxStack.pop();
+        }
+      } while (_refreshPending && !isDisposed);
     } finally {
-      RxStack.pop();
       _computing = false;
     }
   }
