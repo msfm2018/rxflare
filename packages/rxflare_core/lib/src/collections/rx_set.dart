@@ -31,7 +31,8 @@ import '../core/rx_stack.dart';
 /// - Fine-grained dependency tracking support
 class RxSet<T> extends RxState<Set<T>> {
   /// Creates a reactive set with an initial value.
-  RxSet(super.initial);
+  /// Creates a reactive set from a defensive copy of [initial].
+  RxSet(Set<T> initial) : super(Set<T>.of(initial));
 
   /// Adds [item] to the set.
   ///
