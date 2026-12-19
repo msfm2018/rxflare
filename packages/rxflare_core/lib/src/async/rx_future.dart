@@ -397,9 +397,9 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     _pollTimer = Timer.periodic(pollInterval!, (_) {
       if (isRequesting) return;
 
-      _isPolling = true;
-
-      refresh(force: true);
+      _forceRefresh = true;
+      _isRefreshing = true;
+      _execute(polling: true);
     });
   }
 

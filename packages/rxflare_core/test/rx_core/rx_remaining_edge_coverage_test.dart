@@ -29,7 +29,7 @@ void main() {
 
     test('DI not-found exception exposes its key in the message', () {
       const key = RxKey(String, 'missing-service');
-      final error = RxDINotFoundException(key);
+      const error = RxDINotFoundException(key);
 
       expect(
         error.toString(),
