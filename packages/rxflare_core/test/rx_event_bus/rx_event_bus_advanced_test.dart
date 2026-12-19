@@ -244,6 +244,47 @@ void main() {
       expect(calls, 0);
     });
 
+    test('clearAll stops remaining listeners in an active sequential event',
+        () async {
+      final name = module();
+      final firstStarted = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final firstFinished = Completer<void>();
+      var secondCalled = false;
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 9,
+        callback: (id, uuid, data) async {
+          if (!firstStarted.isCompleted) firstStarted.complete();
+          await releaseFirst.future;
+          if (!firstFinished.isCompleted) firstFinished.complete();
+        },
+      );
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 9,
+        callback: (id, uuid, data) async {
+          secondCalled = true;
+        },
+      );
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 9,
+        data: 'payload',
+        parallel: false,
+      );
+      await firstStarted.future;
+
+      RxEventBus.clearAll();
+      releaseFirst.complete();
+      await firstFinished.future;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(secondCalled, isFalse);
+    });
+
     test('event id, uuid and payload are forwarded unchanged', () async {
       final name = module();
       final received = Completer<List<Object?>>();
