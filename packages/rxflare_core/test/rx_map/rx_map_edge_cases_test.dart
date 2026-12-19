@@ -124,8 +124,8 @@ void main() {
       expect(laterListenerCalls, 1);
     });
 
-    test('containsKey tracks only the queried key', () async {
-      final map = RxMap<String, int>({});
+    test('containsKey tracks its key and whole-map shape changes', () async {
+      final map = RxMap<String, int>({'other': 0});
       final observed = <bool>[];
 
       final stop = effect(() {
