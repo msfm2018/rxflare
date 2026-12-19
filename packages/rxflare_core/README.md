@@ -71,7 +71,7 @@ If you only need reactive state management, install the core package:
 
 ```yaml
 dependencies:
-  rxflare_core: ^2.1.2
+  rxflare_core: ^2.1.3
 ```
 
 You can also install routing and internationalization independently.

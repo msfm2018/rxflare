@@ -75,6 +75,30 @@ void main() {
       expect(received, ['sticky-data']);
     });
 
+    test('sticky event delivers a null payload to late subscribers', () async {
+      final module = 'test_sticky_null_${DateTime.now().microsecondsSinceEpoch}';
+      final received = <String?>[];
+
+      RxEventBus.notify<String?>(
+        module: module,
+        eventID: 3,
+        data: null,
+        sticky: true,
+      );
+
+      RxEventBus.on<String?>(
+        module: module,
+        eventID: 3,
+        sticky: true,
+        callback: (id, uuid, data) async {
+          received.add(data);
+        },
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(received, [null]);
+    });
+
     test('different eventID does not cross-deliver', () async {
       final module = 'test_id_${DateTime.now().microsecondsSinceEpoch}';
       final received = <int>[];

@@ -159,8 +159,9 @@ class RxEventBus {
 
     list.add(wrapper);
 
-    if (sticky && _sticky[module]?[eventID] != null) {
-      final stickyData = _sticky[module]![eventID];
+    final stickyEvents = _sticky[module];
+    if (sticky && stickyEvents != null && stickyEvents.containsKey(eventID)) {
+      final stickyData = stickyEvents[eventID];
       Future.microtask(() async {
         try {
           // Await so that errors from an async callback are caught too.
