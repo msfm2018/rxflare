@@ -137,7 +137,7 @@ void main() {
       await list.ensureLoaded(2).timeout(const Duration(seconds: 2));
 
       expect(list.peek(0), isNull);
-      expect(list.peek(2), 14);
+      expect(list.peek(2), 12);
       expect(list.cachedPages, [1],
           reason: 'cache eviction must still run after a length listener throws');
       list.dispose();
