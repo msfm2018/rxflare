@@ -316,6 +316,13 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
         }
 
         await Future.delayed(retryDelay * attempt);
+
+        // Cancellation cannot interrupt Future.delayed, so check again before
+        // starting another loader attempt. Otherwise a canceled request may
+        // issue additional network work after its retry backoff expires.
+        if (token.isCanceled || isDisposed) {
+          rethrow;
+        }
       }
     }
   }
