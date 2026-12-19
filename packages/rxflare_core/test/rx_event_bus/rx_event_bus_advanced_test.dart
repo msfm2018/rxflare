@@ -1,0 +1,244 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rxflare_core/rxflare_core.dart';
+
+void main() {
+  setUp(RxEventBus.clearAll);
+  tearDown(RxEventBus.clearAll);
+
+  String module() => 'advanced_${DateTime.now().microsecondsSinceEpoch}';
+
+  group('RxEventBus advanced dispatch', () {
+    test('once listener unregisters itself after the first event', () async {
+      final received = <String>[];
+      final name = module();
+      final delivered = Completer<void>();
+
+      RxEventBus.once<String>(
+        module: name,
+        eventID: 1,
+        callback: (id, uuid, data) async {
+          received.add(data);
+          if (!delivered.isCompleted) delivered.complete();
+        },
+      );
+
+      RxEventBus.notify(module: name, eventID: 1, data: 'first');
+      RxEventBus.notify(module: name, eventID: 1, data: 'second');
+
+      await delivered.future;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(received, ['first']);
+    });
+
+    test('off removes only the requested callback', () async {
+      final name = module();
+      final first = <String>[];
+      final second = <String>[];
+
+      EventCallback<String> firstListener = (id, uuid, data) async {
+        first.add(data);
+      };
+      EventCallback<String> secondListener = (id, uuid, data) async {
+        second.add(data);
+      };
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 2,
+        callback: firstListener,
+      );
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 2,
+        callback: secondListener,
+      );
+      RxEventBus.off(
+        module: name,
+        eventID: 2,
+        callback: firstListener,
+      );
+
+      final delivered = Completer<void>();
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 2,
+        callback: (id, uuid, data) async {
+          if (!delivered.isCompleted) delivered.complete();
+        },
+      );
+      RxEventBus.notify(module: name, eventID: 2, data: 'event');
+      await delivered.future;
+
+      expect(first, isEmpty);
+      expect(second, ['event']);
+    });
+
+    test('priority orders queued events high then normal then low', () async {
+      final name = module();
+      final order = <String>[];
+      final started = Completer<void>();
+      final release = Completer<void>();
+      final finished = Completer<void>();
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 3,
+        callback: (id, uuid, data) async {
+          if (data == 'block') {
+            if (!started.isCompleted) started.complete();
+            await release.future;
+            return;
+          }
+          order.add(data);
+          if (data == 'low' && !finished.isCompleted) finished.complete();
+        },
+      );
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 3,
+        data: 'block',
+        priority: EventPriority.normal,
+        parallel: false,
+      );
+      await started.future;
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 3,
+        data: 'low',
+        priority: EventPriority.low,
+        parallel: false,
+      );
+      RxEventBus.notify(
+        module: name,
+        eventID: 3,
+        data: 'normal',
+        priority: EventPriority.normal,
+        parallel: false,
+      );
+      RxEventBus.notify(
+        module: name,
+        eventID: 3,
+        data: 'high',
+        priority: EventPriority.high,
+        parallel: false,
+      );
+
+      release.complete();
+      await finished.future;
+
+      expect(order, ['high', 'normal', 'low']);
+    });
+
+    test('sequential dispatch waits for each async listener', () async {
+      final name = module();
+      final firstStarted = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final secondFinished = Completer<void>();
+      var secondCalled = false;
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 4,
+        callback: (id, uuid, data) async {
+          if (!firstStarted.isCompleted) firstStarted.complete();
+          await releaseFirst.future;
+        },
+      );
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 4,
+        callback: (id, uuid, data) async {
+          secondCalled = true;
+          if (!secondFinished.isCompleted) secondFinished.complete();
+        },
+      );
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 4,
+        data: 'payload',
+        parallel: false,
+      );
+      await firstStarted.future;
+      expect(secondCalled, isFalse);
+
+      releaseFirst.complete();
+      await secondFinished.future;
+      expect(secondCalled, isTrue);
+    });
+
+    test('callback errors do not prevent later queued events', () async {
+      final name = module();
+      final received = <String>[];
+      final finished = Completer<void>();
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 5,
+        callback: (id, uuid, data) async {
+          if (data == 'bad') throw StateError('expected test error');
+          received.add(data);
+          if (!finished.isCompleted) finished.complete();
+        },
+      );
+
+      RxEventBus.notify(module: name, eventID: 5, data: 'bad');
+      RxEventBus.notify(module: name, eventID: 5, data: 'good');
+
+      await finished.future;
+      expect(received, ['good']);
+    });
+
+    test('delayed event is dispatched after its delay', () async {
+      final name = module();
+      final received = Completer<String>();
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 6,
+        callback: (id, uuid, data) async {
+          if (!received.isCompleted) received.complete(data);
+        },
+      );
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 6,
+        data: 'later',
+        delay: const Duration(milliseconds: 5),
+      );
+
+      expect(received.isCompleted, isFalse);
+      expect(await received.future, 'later');
+    });
+
+    test('event id, uuid and payload are forwarded unchanged', () async {
+      final name = module();
+      final received = Completer<List<Object?>>();
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 77,
+        callback: (id, uuid, data) async {
+          if (!received.isCompleted) {
+            received.complete([id, uuid, data]);
+          }
+        },
+      );
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 77,
+        uuid: 'event-uuid',
+        data: 'payload',
+      );
+
+      expect(await received.future, [77, 'event-uuid', 'payload']);
+    });
+  });
+}
