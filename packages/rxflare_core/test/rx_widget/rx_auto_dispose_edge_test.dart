@@ -44,13 +44,11 @@ class _ThrowingDisposable implements Disposable {
 void main() {
   testWidgets('disposables are released once in reverse registration order',
       (tester) async {
-    late _HostState host;
     final events = <int>[];
     final first = _Recorder(1, events);
     final second = _Recorder(2, events);
 
     await tester.pumpWidget(_Host(onReady: (state) {
-      host = state;
       state.add(first);
       state.add(first);
       state.add(second);
