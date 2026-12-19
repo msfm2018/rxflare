@@ -49,6 +49,20 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     this.keepPreviousData = true,
     this.skipInitialRequest = false,
   }) : super(const AsyncSnapshot.nothing()) {
+    if (maxConcurrentRequests <= 0) {
+      throw ArgumentError.value(
+        maxConcurrentRequests,
+        'maxConcurrentRequests',
+        'must be greater than zero',
+      );
+    }
+    if (pollInterval != null && pollInterval!.compareTo(Duration.zero) <= 0) {
+      throw ArgumentError.value(
+        pollInterval,
+        'pollInterval',
+        'must be greater than zero',
+      );
+    }
     _init();
   }
 
@@ -226,6 +240,11 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     // A queued request already passed the throttle check when it was
     // requested; do not discard it merely because its slot became free later.
     if (!fromQueue && throttle != null && _throttleTimer != null) {
+      // The throttled request is intentionally dropped; do not leave public
+      // activity flags set as though a request were still pending.
+      _isRefreshing = false;
+      _isRetrying = false;
+      _isPolling = false;
       return;
     }
 
@@ -510,8 +529,23 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
   // =======================================================
 
   void _cancelCurrentRequest() {
-    _cancelToken?.cancel();
+    final token = _cancelToken;
     _cancelToken = null;
+
+    try {
+      token?.cancel();
+    } catch (error, stack) {
+      // Cancellation hooks are user code. A throwing hook must not interrupt
+      // request replacement or prevent dispose() from releasing resources.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'rxflare_core',
+          context: ErrorDescription('while canceling an RxFuture request'),
+        ),
+      );
+    }
   }
 
   bool _isRequestValid(int requestId, CancelToken token) {

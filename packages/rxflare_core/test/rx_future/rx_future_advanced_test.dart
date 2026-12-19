@@ -10,6 +10,46 @@ Future<void> _flush() async {
 }
 
 void main() {
+  group('RxFuture configuration validation', () {
+    test('rejects non-positive maxConcurrentRequests', () {
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          maxConcurrentRequests: 0,
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          maxConcurrentRequests: -1,
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects non-positive pollInterval', () {
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          pollInterval: Duration.zero,
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          pollInterval: const Duration(microseconds: -1),
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('RxFuture advanced state and cache behavior', () {
     test('keeps previous data while refreshing and after a soft error',
         () async {
@@ -216,6 +256,88 @@ void main() {
         RxFuture.globalOnError = previousHandler;
         FlutterError.onError = previousFlutterHandler;
       }
+    });
+
+    test('throwing cancel hooks do not block queued refresh or dispose',
+        () async {
+      final first = Completer<int>();
+      final second = Completer<int>();
+      final previousFlutterHandler = FlutterError.onError;
+      final reportedErrors = <FlutterErrorDetails>[];
+      FlutterError.onError = reportedErrors.add;
+
+      var calls = 0;
+      CancelToken? firstToken;
+      CancelToken? secondToken;
+      final future = RxFuture<int>(
+        (token) {
+          calls++;
+          if (calls == 1) {
+            firstToken = token;
+            token!.onCancel = () => throw StateError('cancel hook failed');
+            return first.future;
+          }
+          secondToken = token;
+          token!.onCancel = () => throw StateError('dispose hook failed');
+          return second.future;
+        },
+        skipInitialRequest: true,
+      );
+
+      try {
+        future.refresh(force: true);
+        await _flush();
+        expect(calls, 1);
+
+        future.refresh(force: true);
+        await _flush();
+        expect(firstToken!.isCanceled, isTrue);
+        expect(calls, 1);
+        expect(reportedErrors, hasLength(1));
+
+        first.complete(1);
+        await _flush();
+        expect(calls, 2);
+
+        // Leave the second loader active so dispose() must cancel its token.
+        future.dispose();
+        expect(future.isDisposed, isTrue);
+        expect(secondToken!.isCanceled, isTrue);
+        expect(reportedErrors, hasLength(2));
+
+        second.complete(2);
+        await _flush();
+      } finally {
+        FlutterError.onError = previousFlutterHandler;
+        future.dispose();
+      }
+    });
+
+    test('throttled refresh and retry do not leave activity flags set',
+        () async {
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async => ++calls,
+        throttle: const Duration(seconds: 1),
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRefreshing, isFalse);
+
+      future.refresh(force: true);
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRefreshing, isFalse);
+
+      future.retry();
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRetrying, isFalse);
+      expect(future.isPolling, isFalse);
+      future.dispose();
     });
 
     test('cancel stops a pending debounced retry', () async {
