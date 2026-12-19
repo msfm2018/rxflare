@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.4] - 2026-12-19
+
+### Fixed
+
+- `RxComputed`: preserve refresh requests triggered by dependency changes during recomputation, then recompute until the dependency state is stable.
+- `RxState.runAsyncWithStatus`: always run the final loading callback and preserve the original async operation error when status callbacks also throw.
+
+
 ## [2.1.3] - 2026-12-19
 
 ### Fixed
