@@ -122,6 +122,9 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
   int _runningRequests = 0;
 
+  // Coalesce refreshes that arrive while the concurrency limit is reached.
+  bool _requestPending = false;
+
   bool _forceRefresh = false;
 
   CancelToken? _cancelToken;
@@ -224,8 +227,13 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
       _throttleTimer = Timer(throttle!, () => _throttleTimer = null);
     }
 
-    // concurrent limit
+    // Do not silently drop a refresh when all request slots are occupied.
+    // Cancel the latest request and start the newest pending refresh as soon
+    // as a slot is released. The loader may ignore cancellation, so its slot
+    // remains occupied until its Future actually completes.
     if (_runningRequests >= maxConcurrentRequests) {
+      _requestPending = true;
+      _cancelCurrentRequest();
       return;
     }
 
@@ -234,6 +242,9 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
       _restoreCache();
       return;
     }
+
+    // The cache decision has consumed the force-refresh flag.
+    _forceRefresh = false;
 
     // cancel previous
     _cancelCurrentRequest();
@@ -265,10 +276,16 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     } finally {
       _runningRequests--;
 
-      _forceRefresh = false;
-
       if (_cancelToken == token) {
         _cancelToken = null;
+      }
+
+      // A newer refresh may have been coalesced while this request occupied
+      // the last slot. Start it now rather than losing that refresh.
+      if (_requestPending && !isDisposed &&
+          _runningRequests < maxConcurrentRequests) {
+        _requestPending = false;
+        _startRequest();
       }
     }
   }
@@ -431,6 +448,9 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
   }
 
   void cancel() {
+    _requestPending = false;
+    _forceRefresh = false;
+    _isRefreshing = false;
     _cancelCurrentRequest();
   }
 
@@ -489,7 +509,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
   bool get isPolling => _isPolling;
 
-  bool get isRequesting => _cancelToken != null;
+  bool get isRequesting => _runningRequests > 0;
 
   bool get isStale =>
       hasData && value.connectionState == ConnectionState.waiting;
@@ -518,6 +538,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
   void dispose() {
     if (isDisposed) return;
 
+    _requestPending = false;
     _cancelCurrentRequest();
 
     _debounceTimer?.cancel();
