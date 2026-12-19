@@ -6,18 +6,18 @@ void main() {
     test('field listener errors do not strand waiters or queued pages',
         () async {
       final requested = <int>[];
+      final pageResults = <int, Completer<PageResult<int>>>{};
       final list = RxPagedList<int>(
         pageSize: 2,
         prefetch: 0,
         maxConcurrent: 1,
         initialTotalCount: 4,
         autoLoadFirstPage: false,
-        loader: (page, size) async {
+        loader: (page, size) {
           requested.add(page);
-          return PageResult<int>(
-            [page * size, page * size + 1],
-            totalCount: 4,
-          );
+          final result = Completer<PageResult<int>>();
+          pageResults[page] = result;
+          return result.future;
         },
       );
       final laterFieldValues = <int?>[];
@@ -27,10 +27,21 @@ void main() {
       list.addFieldListener(1, (value) => laterFieldValues.add(value as int?));
 
       final first = list.ensureLoaded(0);
+      await flushAsync();
+      expect(requested, [0]);
       final second = list.ensureLoaded(2);
-      await Future.wait([first, second]).timeout(const Duration(seconds: 2));
+
+      pageResults[0]!.complete(
+        const PageResult<int>([0, 1], totalCount: 4),
+      );
+      await first.timeout(const Duration(seconds: 2));
+      await flushAsync();
 
       expect(requested, [0, 1]);
+      pageResults[1]!.complete(
+        const PageResult<int>([2, 3], totalCount: 4),
+      );
+      await second.timeout(const Duration(seconds: 2));
       expect(laterFieldValues, [1]);
       expect(list.peek(0), 0);
       expect(list.peek(2), 2);
