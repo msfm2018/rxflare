@@ -121,6 +121,9 @@ class RxEventBus {
   /// Pending dispatch queue.
   static final List<_EventTask> _queue = [];
 
+  /// Delayed notifications that have not entered the dispatch queue yet.
+  static final Set<Timer> _delayedTimers = {};
+
   /// Whether the queue is currently being processed.
   static bool _isProcessing = false;
 
@@ -215,7 +218,12 @@ class RxEventBus {
     );
 
     if (delay != null) {
-      Future.delayed(delay, () => _enqueue(task));
+      late final Timer timer;
+      timer = Timer(delay, () {
+        _delayedTimers.remove(timer);
+        _enqueue(task);
+      });
+      _delayedTimers.add(timer);
     } else {
       _enqueue(task);
     }
@@ -368,6 +376,10 @@ class RxEventBus {
   /// sticky events,
   /// and pending tasks.
   static void clearAll() {
+    for (final timer in _delayedTimers) {
+      timer.cancel();
+    }
+    _delayedTimers.clear();
     _listeners.clear();
     _sticky.clear();
     _queue.clear();
