@@ -147,6 +147,8 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
   T? _cache;
 
+  bool _hasCache = false;
+
   DateTime? _cacheTime;
 
   // =======================================================
@@ -350,6 +352,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
     if (enableCache) {
       _cache = result;
+      _hasCache = true;
       _cacheTime = DateTime.now();
     }
 
@@ -382,7 +385,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
   bool _cacheValid() {
     if (!enableCache) return false;
 
-    if (_cache == null) return false;
+    if (!_hasCache) return false;
 
     if (_cacheTime == null) return false;
 
@@ -414,6 +417,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
   void clearCache() {
     _cache = null;
+    _hasCache = false;
     _cacheTime = null;
   }
 
