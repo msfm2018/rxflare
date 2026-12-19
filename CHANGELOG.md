@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.2] - 2026-12-19
+
+### Fixed
+
+- `rxflare_core`: `RxFuture` dependency wiring no longer triggers an extra
+  initial request or bypasses `skipInitialRequest`; later dependency changes
+  continue to request fresh data.
+
 ## [2.1.1] - 2026-12-19
 
 ### Fixed
