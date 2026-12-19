@@ -87,6 +87,25 @@ void main() {
       list.dispose();
     });
 
+    test('append operations notify listeners for newly available indexes', () {
+      final list = RxList<int>([10]);
+      final seen = <int?>[];
+      final cancelOne = list.listenByKey(1, (value) => seen.add(value as int?));
+      final cancelTwo = list.listenByKey(2, (value) => seen.add(value as int?));
+      seen.clear();
+
+      list.add(20);
+      expect(seen, [20]);
+
+      seen.clear();
+      list.addAll([30, 40]);
+      expect(seen, [30]);
+
+      cancelOne();
+      cancelTwo();
+      list.dispose();
+    });
+
     test('updateAt avoids notifications for an equal value', () {
       final list = RxList<int>([10, 20]);
       var fieldCalls = 0;
