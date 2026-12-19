@@ -217,6 +217,33 @@ void main() {
       expect(await received.future, 'later');
     });
 
+    test('clearAll cancels delayed events that have not entered the queue',
+        () async {
+      final name = module();
+      var calls = 0;
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 8,
+        data: 'must not arrive',
+        delay: const Duration(milliseconds: 20),
+      );
+
+      RxEventBus.clearAll();
+
+      // A listener registered after clearAll must not receive the old task.
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 8,
+        callback: (id, uuid, data) async {
+          calls++;
+        },
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(calls, 0);
+    });
+
     test('event id, uuid and payload are forwarded unchanged', () async {
       final name = module();
       final received = Completer<List<Object?>>();
