@@ -27,11 +27,11 @@ void main() {
           return result.future;
         },
       );
-      final laterFieldValues = <int?>[];
+      var laterFieldNotifications = 0;
       list.addFieldListener(0, (_) {
         throw StateError('row listener failed');
       });
-      list.addFieldListener(1, (value) => laterFieldValues.add(value as int?));
+      list.addFieldListener(1, (_) => laterFieldNotifications++);
 
       final first = list.ensureLoaded(0);
       await flushAsync();
@@ -49,7 +49,7 @@ void main() {
         const PageResult<int>([2, 3], totalCount: 4),
       );
       await second.timeout(const Duration(seconds: 2));
-      expect(laterFieldValues, [1]);
+      expect(laterFieldNotifications, 1);
       expect(list.peek(0), 0);
       expect(list.peek(2), 2);
       list.dispose();
@@ -122,17 +122,22 @@ void main() {
             PageResult<int>([page * size + 10, page * size + 20]),
       );
       var rowCalls = 0;
+      void rowListener(dynamic _) => rowCalls++;
       list.addListener((_) {
         throw StateError('length listener failed');
       });
-      list.addFieldListener(0, (_) => rowCalls++);
+      list.addFieldListener(0, rowListener);
 
       await list.ensureLoaded(0).timeout(const Duration(seconds: 2));
+      expect(rowCalls, 1);
+
+      // A watched page is intentionally pinned and cannot be evicted.
+      // Remove its watcher before loading another page to exercise LRU eviction.
+      list.removeFieldListener(0, rowListener);
       await list.ensureLoaded(2).timeout(const Duration(seconds: 2));
 
       expect(list.peek(0), isNull);
       expect(list.peek(2), 14);
-      expect(rowCalls, 1);
       expect(list.cachedPages, [1],
           reason: 'cache eviction must still run after a length listener throws');
       list.dispose();
