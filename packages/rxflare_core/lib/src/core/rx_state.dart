@@ -390,13 +390,15 @@ class RxState<T> implements Disposable {
     RxBatch.scheduleField(this, field);
   }
 
-  /// Notifies every currently registered field dependency.
+  /// Notifies registered fields matching [predicate].
   ///
-  /// Collection subclasses use this when a structural mutation can change
-  /// multiple indexed/keyed reads at once. Notifications still respect [batch].
+  /// Collection subclasses use this for structural mutations that affect a
+  /// range of keys or indexes. Notifications still respect [batch].
   @protected
-  void notifyAllFields() {
-    final fields = _fieldListeners.keys.toList(growable: false);
+  void notifyFieldsWhere(bool Function(dynamic field) predicate) {
+    final fields = _fieldListeners.keys
+        .where(predicate)
+        .toList(growable: false);
     Object? firstError;
     StackTrace? firstStack;
 
