@@ -196,6 +196,41 @@ void main() {
       expect(list.value, [1, 2]);
     });
 
+    test('all mutators are inert after dispose', () {
+      final list = RxList<int>([1, 2]);
+      list.dispose();
+
+      var predicateCalls = 0;
+      var updateCalls = 0;
+      Iterable<int> generatedItems() sync* {
+        predicateCalls++;
+        yield 3;
+      }
+
+      list[0] = 10;
+      list.updateAt(0, 11);
+      list.updateWhere((value) {
+        predicateCalls++;
+        return true;
+      }, (value) {
+        updateCalls++;
+        return value + 1;
+      });
+      list.replaceWhere((value) {
+        predicateCalls++;
+        return true;
+      }, 0);
+      list.add(3);
+      list.addAll(generatedItems());
+      list.insert(0, 4);
+      list.clear();
+      list.removeAt(0);
+
+      expect(list.value, [1, 2]);
+      expect(predicateCalls, 0);
+      expect(updateCalls, 0);
+    });
+
     test('structural mutations do not notify still-out-of-range indexes', () {
       final list = RxList<int>([10, 20, 30]);
       final indexThree = <int?>[];
