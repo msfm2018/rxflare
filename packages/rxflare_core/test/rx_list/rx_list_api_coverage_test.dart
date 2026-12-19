@@ -3,6 +3,16 @@ import 'package:rxflare_core/rxflare_core.dart';
 
 void main() {
   group('RxList collection API coverage', () {
+    test('constructor copies the initial list', () {
+      final source = [1, 2];
+      final list = RxList<int>(source);
+
+      source.add(3);
+
+      expect(list.value, [1, 2]);
+      list.dispose();
+    });
+
     test('filtering, searching and predicate helpers return expected values',
         () {
       final list = RxList<int>([1, 2, 3, 4, 2]);
