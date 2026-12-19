@@ -9,7 +9,7 @@ A lightweight reactive state management library for Flutter, built for high-perf
 
 ```yaml
 dependencies:
-  rxflare: ^2.1.1
+  rxflare: ^2.1.0
 ```
 
 rxflare helps Flutter applications build reactive state with less boilerplate and more precise UI updates.
