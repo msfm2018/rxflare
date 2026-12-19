@@ -301,7 +301,11 @@ class RxList<T> extends RxState<List<T>> {
   /// A new list instance is created to trigger reactive updates.
   void insert(int index, T item) {
     final newList = List<T>.of(rawValue)..insert(index, item);
-    _replaceStructure(newList, index);
+    _replaceStructure(
+      newList,
+      index,
+      lastAffectedIndex: newList.length + 1,
+    );
   }
 
   /// Removes the first occurrence of the given item.
@@ -315,7 +319,11 @@ class RxList<T> extends RxState<List<T>> {
     final index = newList.indexOf(item);
     if (index >= 0) {
       newList.removeAt(index);
-      _replaceStructure(newList, index);
+      _replaceStructure(
+        newList,
+        index,
+        lastAffectedIndex: newList.length + 1,
+      );
       return true;
     }
     return false;
@@ -338,10 +346,11 @@ class RxList<T> extends RxState<List<T>> {
   void removeWhere(bool Function(T) test) {
     if (isDisposed) return;
 
+    final oldLength = rawValue.length;
     final newList = <T>[];
     var firstAffectedIndex = -1;
 
-    for (var index = 0; index < rawValue.length; index++) {
+    for (var index = 0; index < oldLength; index++) {
       final item = rawValue[index];
       if (test(item)) {
         firstAffectedIndex = firstAffectedIndex < 0
@@ -353,15 +362,20 @@ class RxList<T> extends RxState<List<T>> {
     }
 
     if (firstAffectedIndex < 0) return;
-    _replaceStructure(newList, firstAffectedIndex);
+    _replaceStructure(
+      newList,
+      firstAffectedIndex,
+      lastAffectedIndex: oldLength,
+    );
   }
 
   /// Clears all elements from the list.
   ///
   /// Resets the list to an empty state and notifies listeners.
   void clear() {
-    if (rawValue.isEmpty) return;
-    _replaceStructure(<T>[], 0);
+    final oldLength = rawValue.length;
+    if (oldLength == 0) return;
+    _replaceStructure(<T>[], 0, lastAffectedIndex: oldLength);
   }
 
   /// Removes the element at [index].
@@ -372,7 +386,11 @@ class RxList<T> extends RxState<List<T>> {
   void removeAt(int index) {
     final newList = List<T>.of(rawValue)..removeAt(index);
 
-    _replaceStructure(newList, index);
+    _replaceStructure(
+      newList,
+      index,
+      lastAffectedIndex: newList.length + 1,
+    );
   }
 
   /// Returns the underlying raw list.
