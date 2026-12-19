@@ -365,4 +365,40 @@ void main() {
       future.dispose();
     });
   });
+    test('cancel clears the throttle window so refresh can restart immediately',
+        () async {
+      final first = Completer<int>();
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) {
+          calls++;
+          if (calls == 1) return first.future;
+          return Future<int>.value(2);
+        },
+        throttle: const Duration(seconds: 5),
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRequesting, isTrue);
+
+      future.cancel();
+      expect(future.isRequesting, isTrue,
+          reason: 'the canceled loader still owns its slot until completion');
+
+      first.complete(1);
+      await _flush();
+      expect(future.isRequesting, isFalse);
+
+      future.refresh(force: true);
+      await _flush();
+
+      expect(calls, 2,
+          reason: 'cancel should reset the throttle window for a new refresh');
+      expect(future.data, 2);
+      future.dispose();
+    });
+
 }
