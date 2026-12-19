@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxflare_core/rxflare_core.dart';
 
+Future<void> flushAsync() async {
+  await Future<void>.delayed(Duration.zero);
+  await Future<void>.delayed(Duration.zero);
+}
+
 void main() {
   group('RxPagedList listener error handling', () {
     test('field listener errors do not strand waiters or queued pages',
