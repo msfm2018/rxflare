@@ -157,6 +157,20 @@ void main() {
       list.dispose();
     });
 
+    test('removeWhere evaluates its predicate exactly once per item', () {
+      final list = RxList<int>([1, 2, 3, 4]);
+      final visited = <int>[];
+
+      list.removeWhere((value) {
+        visited.add(value);
+        return value.isEven;
+      });
+
+      expect(visited, [1, 2, 3, 4]);
+      expect(list.value, [1, 3]);
+      list.dispose();
+    });
+
     test('index access throws for out-of-range reads and removals', () {
       final list = RxList<int>([1]);
 
