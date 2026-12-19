@@ -43,10 +43,8 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   ///
   /// Returns `null` if the key does not exist or value is null.
   V? operator [](K key) {
-    RxStack.register(this);
     RxStack.registerField(this, key);
-
-    return value[key];
+    return rawValue[key];
   }
 
   /// Sets the [newValue] for the given [key].
