@@ -263,16 +263,21 @@ class RxList<T> extends RxState<List<T>> {
   /// This creates a new list instance to maintain immutability guarantees
   /// required by the reactive system.
   void add(T item) {
+    final firstNewIndex = rawValue.length;
     final newList = List<T>.of(rawValue)..add(item);
 
-    value = newList;
+    _replaceStructure(newList, firstNewIndex);
   }
 
   /// Adds multiple items to the list.
   ///
   /// This creates a new list instance to ensure reactivity.
   void addAll(Iterable<T> items) {
-    value = List<T>.of(rawValue)..addAll(items);
+    final firstNewIndex = rawValue.length;
+    final newList = List<T>.of(rawValue)..addAll(items);
+    if (newList.length == firstNewIndex) return;
+
+    _replaceStructure(newList, firstNewIndex);
   }
 
   /// Inserts an item at the given index.
