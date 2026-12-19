@@ -159,5 +159,88 @@ void main() {
       expect(future.data, 3);
       future.dispose();
     });
+    test('a throwing loading listener does not leak the request slot',
+        () async {
+      var hasThrown = false;
+      final future = RxFuture<int>(
+        (_) async => 42,
+        skipInitialRequest: true,
+      );
+
+      future.bind((snapshot) {
+        if (!hasThrown && snapshot.connectionState == ConnectionState.waiting) {
+          hasThrown = true;
+          throw StateError('loading listener failed');
+        }
+      });
+
+      future.refresh(force: true);
+      await _flush();
+
+      expect(hasThrown, isTrue);
+      expect(future.isRequesting, isFalse,
+          reason: 'a listener exception must not retain a concurrency slot');
+      expect(future.hasError, isTrue);
+      expect(future.error, isA<StateError>());
+      future.dispose();
+    });
+    test('a throwing global error handler does not block the error snapshot',
+        () async {
+      final previousHandler = RxFuture.globalOnError;
+      final previousFlutterHandler = FlutterError.onError;
+      FlutterErrorDetails? reportedHandlerError;
+      RxFuture.globalOnError = (_, __) {
+        throw StateError('global error handler failed');
+      };
+      FlutterError.onError = (details) {
+        reportedHandlerError = details;
+      };
+
+      try {
+        final future = RxFuture<int>(
+          (_) async => throw StateError('loader failed'),
+          skipInitialRequest: true,
+        );
+
+        future.refresh(force: true);
+        await _flush();
+
+        expect(future.hasError, isTrue);
+        expect(future.error, isA<StateError>());
+        expect(future.isLoading, isFalse);
+        expect(future.isRequesting, isFalse);
+        expect(reportedHandlerError?.exception, isA<StateError>());
+        expect(reportedHandlerError?.library, 'rxflare_core');
+        future.dispose();
+      } finally {
+        RxFuture.globalOnError = previousHandler;
+        FlutterError.onError = previousFlutterHandler;
+      }
+    });
+
+    test('cancel stops a pending debounced retry', () async {
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async {
+          calls++;
+          return 42;
+        },
+        debounce: const Duration(milliseconds: 40),
+        skipInitialRequest: true,
+      );
+
+      future.retry();
+      expect(future.isRetrying, isTrue);
+      future.cancel();
+      expect(future.isRetrying, isFalse);
+
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await _flush();
+
+      expect(calls, 0,
+          reason: 'cancel must prevent a debounced request from starting');
+      expect(future.isRequesting, isFalse);
+      future.dispose();
+    });
   });
 }

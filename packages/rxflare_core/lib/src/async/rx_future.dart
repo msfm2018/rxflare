@@ -263,9 +263,12 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
     _cancelToken = token;
 
-    _setLoadingState();
-
     try {
+      // Loading notifications can invoke user listeners synchronously. Keep
+      // this inside the request lifecycle so a throwing listener cannot leak
+      // the concurrency slot allocated above.
+      _setLoadingState();
+
       final result = await _runWithRetry(token);
 
       if (!_isRequestValid(currentRequestId, token)) {
@@ -368,7 +371,20 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
     _isPolling = false;
 
-    globalOnError?.call(error, stack);
+    try {
+      globalOnError?.call(error, stack);
+    } catch (handlerError, handlerStack) {
+      // A user-provided error handler must not prevent the failed request
+      // from publishing its terminal snapshot.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: handlerError,
+          stack: handlerStack,
+          library: 'rxflare_core',
+          context: ErrorDescription('while reporting an RxFuture error'),
+        ),
+      );
+    }
 
     // soft error
     if (hasData) {
@@ -466,6 +482,10 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     _requestPending = false;
     _forceRefresh = false;
     _isRefreshing = false;
+    _isRetrying = false;
+    _isPolling = false;
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
     _cancelCurrentRequest();
   }
 
