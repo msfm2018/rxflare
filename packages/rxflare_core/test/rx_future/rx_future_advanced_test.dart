@@ -184,5 +184,29 @@ void main() {
       expect(future.error, isA<StateError>());
       future.dispose();
     });
+    test('cancel stops a pending debounced retry', () async {
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async {
+          calls++;
+          return 42;
+        },
+        debounce: const Duration(milliseconds: 40),
+        skipInitialRequest: true,
+      );
+
+      future.retry();
+      expect(future.isRetrying, isTrue);
+      future.cancel();
+      expect(future.isRetrying, isFalse);
+
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await _flush();
+
+      expect(calls, 0,
+          reason: 'cancel must prevent a debounced request from starting');
+      expect(future.isRequesting, isFalse);
+      future.dispose();
+    });
   });
 }
