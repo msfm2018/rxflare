@@ -181,6 +181,21 @@ void main() {
       list.dispose();
     });
 
+    test('mutations after dispose do not report or evaluate changes', () {
+      final list = RxList<int>([1, 2]);
+      list.dispose();
+      var predicateCalls = 0;
+
+      expect(list.remove(1), isFalse);
+      list.removeWhere((value) {
+        predicateCalls++;
+        return true;
+      });
+
+      expect(predicateCalls, 0);
+      expect(list.value, [1, 2]);
+    });
+
     test('index access throws for out-of-range reads and removals', () {
       final list = RxList<int>([1]);
 
