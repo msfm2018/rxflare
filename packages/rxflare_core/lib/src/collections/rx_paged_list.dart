@@ -294,7 +294,11 @@ class RxPagedList<T> extends RxState<int> {
   /// 登记一个页加载请求。只做登记，不会同步调用 loader（避免在 build 期间发请求）。
   void _ensure(int pageNo, {bool force = false}) {
     if (isDisposed || pageNo < 0) return;
-    if (_cache.containsKey(pageNo) || _pending.contains(pageNo)) return;
+    if (_cache.containsKey(pageNo)) return;
+    if (_pending.contains(pageNo)) {
+      if (force) _forced.add(pageNo);
+      return;
+    }
     if (!force) {
       if (_errors.containsKey(pageNo)) return; // 失败的页只能手动 retryPage
       if (!_inRange(pageNo * pageSize)) return;
