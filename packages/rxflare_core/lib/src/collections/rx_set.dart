@@ -42,6 +42,8 @@ class RxSet<T> extends RxState<Set<T>> {
   /// - If the item is new, a new Set instance is created
   /// - Reactive listeners are notified via state update
   bool add(T item) {
+    if (isDisposed) return false;
+
     final newSet = Set<T>.of(rawValue);
 
     final added = newSet.add(item);
@@ -62,6 +64,8 @@ class RxSet<T> extends RxState<Set<T>> {
   /// - If removed successfully, a new Set instance is created
   /// - Reactive listeners are notified via state update
   bool remove(T item) {
+    if (isDisposed) return false;
+
     final newSet = Set<T>.of(rawValue);
 
     final removed = newSet.remove(item);
