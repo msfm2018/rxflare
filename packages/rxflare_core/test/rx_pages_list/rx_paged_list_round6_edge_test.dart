@@ -26,9 +26,10 @@ void main() {
       );
 
       await list.ensureLoaded(0);
-      expect(list.peekLength, 2);
+      expect(list.peekLength, 3); // includes the next-page sentinel
       await list.ensureLoaded(2);
       expect(requested, [0, 1]);
+      expect(list.peekLength, 5); // four loaded items plus the next-page sentinel
       expect(list.peek(2), 2);
       list.dispose();
     });
