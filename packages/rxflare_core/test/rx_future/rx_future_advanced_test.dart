@@ -184,6 +184,40 @@ void main() {
       expect(future.error, isA<StateError>());
       future.dispose();
     });
+    test('a throwing global error handler does not block the error snapshot',
+        () async {
+      final previousHandler = RxFuture.globalOnError;
+      final previousFlutterHandler = FlutterError.onError;
+      FlutterErrorDetails? reportedHandlerError;
+      RxFuture.globalOnError = (_, __) {
+        throw StateError('global error handler failed');
+      };
+      FlutterError.onError = (details) {
+        reportedHandlerError = details;
+      };
+
+      try {
+        final future = RxFuture<int>(
+          (_) async => throw StateError('loader failed'),
+          skipInitialRequest: true,
+        );
+
+        future.refresh(force: true);
+        await _flush();
+
+        expect(future.hasError, isTrue);
+        expect(future.error, isA<StateError>());
+        expect(future.isLoading, isFalse);
+        expect(future.isRequesting, isFalse);
+        expect(reportedHandlerError?.exception, isA<StateError>());
+        expect(reportedHandlerError?.library, 'rxflare_core');
+        future.dispose();
+      } finally {
+        RxFuture.globalOnError = previousHandler;
+        FlutterError.onError = previousFlutterHandler;
+      }
+    });
+
     test('cancel stops a pending debounced retry', () async {
       var calls = 0;
       final future = RxFuture<int>(
