@@ -30,9 +30,31 @@ class _RxProviderState<T> extends State<RxProvider<T>> {
   }
 
   @override
+  void didUpdateWidget(covariant RxProvider<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.name == widget.name &&
+        identical(oldWidget.dependency, widget.dependency)) {
+      return;
+    }
+
+    final sameInstance = identical(oldWidget.dependency, widget.dependency);
+    try {
+      // A provider owns the registered instance. Dispose a replaced instance,
+      // but preserve it when only its registration name changes.
+      RxDI.delete<T>(name: oldWidget.name, dispose: !sameInstance);
+    } finally {
+      RxDI.put<T>(widget.dependency, name: widget.name);
+    }
+  }
+
+  @override
   void dispose() {
-    RxDI.delete<T>(name: widget.name);
-    super.dispose();
+    try {
+      RxDI.delete<T>(name: widget.name);
+    } finally {
+      super.dispose();
+    }
   }
 
   @override
