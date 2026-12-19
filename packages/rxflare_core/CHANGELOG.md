@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.1] - 2026-12-19
+
+### Fixed
+
+- `RxFuture`: force refreshes are no longer silently dropped when the request
+  concurrency limit is reached. The newest pending refresh starts when a
+  cancelled request actually completes, including loaders that do not stop
+  immediately after their `CancelToken` is cancelled.
+- `RxFuture.isRequesting` remains true while a cancelled loader is still
+  occupying a request slot, and `cancel()` also clears a queued refresh.
+
 ## [2.1.0] - 2026-12-18
 
 ### Fixed
