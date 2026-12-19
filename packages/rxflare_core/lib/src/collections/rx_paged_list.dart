@@ -406,8 +406,12 @@ class RxPagedList<T> extends RxState<int> {
       }
     }
 
-    _syncLength();
-    _evict(keep: pageNo);
+    try {
+      _syncLength();
+    } finally {
+      // A throwing global length listener must not skip cache maintenance.
+      _evict(keep: pageNo);
+    }
   }
 
   void _syncLength() {
