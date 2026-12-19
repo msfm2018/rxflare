@@ -240,6 +240,11 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     // A queued request already passed the throttle check when it was
     // requested; do not discard it merely because its slot became free later.
     if (!fromQueue && throttle != null && _throttleTimer != null) {
+      // The throttled request is intentionally dropped; do not leave public
+      // activity flags set as though a request were still pending.
+      _isRefreshing = false;
+      _isRetrying = false;
+      _isPolling = false;
       return;
     }
 
