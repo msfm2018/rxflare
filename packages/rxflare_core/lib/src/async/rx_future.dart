@@ -263,9 +263,12 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
     _cancelToken = token;
 
-    _setLoadingState();
-
     try {
+      // Loading notifications can invoke user listeners synchronously. Keep
+      // this inside the request lifecycle so a throwing listener cannot leak
+      // the concurrency slot allocated above.
+      _setLoadingState();
+
       final result = await _runWithRetry(token);
 
       if (!_isRequestValid(currentRequestId, token)) {
