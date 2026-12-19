@@ -85,6 +85,7 @@ class _RxEffect implements Disposable {
   }
 
   void _updateDeps(RxContext ctx) {
+    if (_disposed) return;
     final newStates = ctx.states;
     final newFields = ctx.fields;
 
