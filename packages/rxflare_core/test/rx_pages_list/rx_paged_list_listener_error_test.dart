@@ -55,9 +55,10 @@ void main() {
       final list = RxPagedList<int>(
         pageSize: 2,
         prefetch: 0,
+        maxCachedPages: 1,
         autoLoadFirstPage: false,
         loader: (page, size) async =>
-            const PageResult<int>([10, 20], totalCount: 2),
+            PageResult<int>([page * size + 10, page * size + 20]),
       );
       var rowCalls = 0;
       list.addListener((_) {
@@ -66,10 +67,13 @@ void main() {
       list.addFieldListener(0, (_) => rowCalls++);
 
       await list.ensureLoaded(0).timeout(const Duration(seconds: 2));
+      await list.ensureLoaded(2).timeout(const Duration(seconds: 2));
 
-      expect(list.peek(0), 10);
+      expect(list.peek(0), isNull);
+      expect(list.peek(2), 14);
       expect(rowCalls, 1);
-      expect(list.peekLength, 2);
+      expect(list.cachedPages, [1],
+          reason: 'cache eviction must still run after a length listener throws');
       list.dispose();
     });
   });
