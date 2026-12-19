@@ -13,7 +13,8 @@ import '../core/rx_stack.dart';
 /// should be minimized and only triggered for specific dependencies.
 class RxList<T> extends RxState<List<T>> {
   /// Creates a reactive list with an initial value.
-  RxList(super.initial);
+  /// Creates a reactive list from a defensive copy of [initial].
+  RxList(List<T> initial) : super(List<T>.of(initial));
 
   /// Replaces the list after a structural mutation and notifies index readers
   /// at or after [firstAffectedIndex]. Whole-list assignments intentionally
