@@ -349,17 +349,45 @@ class RxPagedList<T> extends RxState<int> {
     _pending.remove(pageNo);
     _forced.remove(pageNo);
 
-    if (result != null) {
-      _errors.remove(pageNo);
-      _apply(pageNo, result);
-    } else {
-      _errors[pageNo] = error!;
-      RxDebug.log('RxPagedList page $pageNo failed: $error');
+    Object? notificationError;
+    StackTrace? notificationStack;
+
+    try {
+      if (result != null) {
+        _errors.remove(pageNo);
+        _apply(pageNo, result);
+      } else {
+        _errors[pageNo] = error!;
+        RxDebug.log('RxPagedList page $pageNo failed: $error');
+      }
+    } catch (e, s) {
+      // State listeners run synchronously and may throw while the page is
+      // being applied. Keep the load lifecycle moving even in that case.
+      notificationError = e;
+      notificationStack = s;
     }
 
-    _notifyRange(pageNo * pageSize, (pageNo + 1) * pageSize);
-    _completeWaiters(pageNo);
-    _pump();
+    try {
+      _notifyRange(pageNo * pageSize, (pageNo + 1) * pageSize);
+    } catch (e, s) {
+      notificationError ??= e;
+      notificationStack ??= s;
+    } finally {
+      // A listener exception must never strand ensureLoaded waiters or stop
+      // queued pages from being pumped.
+      try {
+        _completeWaiters(pageNo);
+      } finally {
+        _pump();
+      }
+    }
+
+    if (notificationError != null) {
+      RxDebug.log(
+        'RxPagedList page $pageNo notification failed: '
+        '$notificationError\\n$notificationStack',
+      );
+    }
   }
 
   void _apply(int pageNo, PageResult<T> res) {
@@ -409,8 +437,18 @@ class RxPagedList<T> extends RxState<int> {
       for (final k in _watched.keys)
         if (k is int && k >= start && k < end) k,
     ];
+    Object? firstError;
+    StackTrace? firstStack;
     for (final i in hits) {
-      notifyField(i);
+      try {
+        notifyField(i);
+      } catch (e, s) {
+        firstError ??= e;
+        firstStack ??= s;
+      }
+    }
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
     }
   }
 
