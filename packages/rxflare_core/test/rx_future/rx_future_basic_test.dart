@@ -54,6 +54,7 @@ void main() {
 );
       expect(f, isA<RxFuture<int>>());
       expect(f.pollInterval, const Duration(seconds: 1));
+      f.dispose();
     });
 
     test('dispose marks disposed', () {
