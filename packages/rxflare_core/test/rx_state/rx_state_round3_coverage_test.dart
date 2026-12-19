@@ -80,7 +80,7 @@ void main() {
       expect(decimal.value, 3.0);
 
       genericNumber.updateDynamic(4.5);
-      expect(genericNumber.value, 1);
+      expect(genericNumber.value, 4.5);
 
       integer.updateDynamic('not a number');
       expect(integer.value, 2);
