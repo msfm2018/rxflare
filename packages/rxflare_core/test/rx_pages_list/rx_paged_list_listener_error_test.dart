@@ -86,19 +86,22 @@ void main() {
         autoLoadFirstPage: false,
         loader: (page, size) async {
           loads++;
-          return const PageResult<int>([10, 20], totalCount: 2);
+          return const PageResult<int>([10, 20]);
         },
       );
       await list.ensureLoaded(0);
       list.addFieldListener(0, (_) {
         throw StateError('row listener failed');
       });
-      list.addListener((_) => globalCalls++);
+      list.addListener((_) {
+        globalCalls++;
+        throw StateError('length listener failed');
+      });
 
       await list.invalidate().timeout(const Duration(seconds: 2));
 
       expect(loads, 2);
-      expect(globalCalls, 1);
+      expect(globalCalls, 2);
       expect(list.peek(0), 10);
       list.dispose();
     });
