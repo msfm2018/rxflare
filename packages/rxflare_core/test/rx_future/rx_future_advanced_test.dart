@@ -313,6 +313,33 @@ void main() {
       }
     });
 
+    test('throttled refresh and retry do not leave activity flags set',
+        () async {
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async => ++calls,
+        throttle: const Duration(seconds: 1),
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRefreshing, isFalse);
+
+      future.refresh(force: true);
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRefreshing, isFalse);
+
+      future.retry();
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRetrying, isFalse);
+      expect(future.isPolling, isFalse);
+      future.dispose();
+    });
+
     test('cancel stops a pending debounced retry', () async {
       var calls = 0;
       final future = RxFuture<int>(
