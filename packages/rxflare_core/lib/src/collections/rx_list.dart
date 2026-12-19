@@ -19,7 +19,11 @@ class RxList<T> extends RxState<List<T>> {
   /// Replaces the list after a structural mutation and notifies index readers
   /// at or after [firstAffectedIndex]. Whole-list assignments intentionally
   /// remain global-only to preserve the fine-grained update contract.
-  void _replaceStructure(List<T> newList, int firstAffectedIndex) {
+  void _replaceStructure(
+    List<T> newList,
+    int firstAffectedIndex, {
+    int? lastAffectedIndex,
+  }) {
     if (isDisposed || deepEquals(rawValue, newList)) return;
 
     Object? firstError;
@@ -34,7 +38,10 @@ class RxList<T> extends RxState<List<T>> {
 
     try {
       notifyFieldsWhere(
-        (field) => field is int && field >= firstAffectedIndex,
+        (field) =>
+            field is int &&
+            field >= firstAffectedIndex &&
+            (lastAffectedIndex == null || field < lastAffectedIndex),
       );
     } catch (error, stackTrace) {
       firstError ??= error;
@@ -267,7 +274,11 @@ class RxList<T> extends RxState<List<T>> {
     final firstNewIndex = rawValue.length;
     final newList = List<T>.of(rawValue)..add(item);
 
-    _replaceStructure(newList, firstNewIndex);
+    _replaceStructure(
+      newList,
+      firstNewIndex,
+      lastAffectedIndex: newList.length,
+    );
   }
 
   /// Adds multiple items to the list.
@@ -278,7 +289,11 @@ class RxList<T> extends RxState<List<T>> {
     final newList = List<T>.of(rawValue)..addAll(items);
     if (newList.length == firstNewIndex) return;
 
-    _replaceStructure(newList, firstNewIndex);
+    _replaceStructure(
+      newList,
+      firstNewIndex,
+      lastAffectedIndex: newList.length,
+    );
   }
 
   /// Inserts an item at the given index.
