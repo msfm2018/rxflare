@@ -196,6 +196,60 @@ void main() {
       expect(list.value, [1, 2]);
     });
 
+    test('structural mutations do not notify still-out-of-range indexes', () {
+      final list = RxList<int>([10, 20, 30]);
+      final indexThree = <int?>[];
+      final indexFour = <int?>[];
+      final cancelThree =
+          list.listenByKey(3, (value) => indexThree.add(value as int?));
+      final cancelFour =
+          list.listenByKey(4, (value) => indexFour.add(value as int?));
+      indexThree.clear();
+      indexFour.clear();
+
+      list.insert(1, 15);
+      expect(indexThree, [30]);
+      expect(indexFour, isEmpty);
+
+      indexThree.clear();
+      list.removeAt(0);
+      expect(indexThree, [null]);
+      expect(indexFour, isEmpty);
+
+      cancelThree();
+      cancelFour();
+      list.dispose();
+    });
+
+    test('removeWhere and clear only notify previously valid indexes', () {
+      final list = RxList<int>([1, 2, 3, 4]);
+      final lastIndexValues = <int?>[];
+      final outOfRangeValues = <int?>[];
+      final cancelLast =
+          list.listenByKey(3, (value) => lastIndexValues.add(value as int?));
+      final cancelOutOfRange =
+          list.listenByKey(5, (value) => outOfRangeValues.add(value as int?));
+      lastIndexValues.clear();
+      outOfRangeValues.clear();
+
+      list.removeWhere((value) => value.isEven);
+      expect(lastIndexValues, [null]);
+      expect(outOfRangeValues, isEmpty);
+
+      final firstIndexValues = <int?>[];
+      final cancelFirst =
+          list.listenByKey(0, (value) => firstIndexValues.add(value as int?));
+      firstIndexValues.clear();
+      list.clear();
+      expect(firstIndexValues, [null]);
+      expect(outOfRangeValues, isEmpty);
+
+      cancelFirst();
+      cancelLast();
+      cancelOutOfRange();
+      list.dispose();
+    });
+
     test('index access throws for out-of-range reads and removals', () {
       final list = RxList<int>([1]);
 
