@@ -123,8 +123,16 @@ void main() {
         mapCopier: (source) => Map<String, int>.of(source.cast<String, int>()),
       );
       await tester.pump();
+      expect(
+        builds,
+        0,
+        reason: 'manual state-level dependencies must not retain old field listeners',
+      );
+
+      state.value = {'a': 3, 'b': 2};
+      await tester.pump();
       expect(builds, 1);
-      expect(find.text('a=2'), findsOneWidget);
+      expect(find.text('a=3'), findsOneWidget);
     });
 
     testWidgets('disposing an Rx widget removes its state subscriptions',
