@@ -67,8 +67,14 @@ void main() {
 
       state.updateField('a', 2);
       await tester.pump();
+      expect(builds, 0,
+          reason: 'manual state-level tracking must not retain old field listeners');
+      expect(find.text('1'), findsOneWidget);
+
+      state.value = {'a': 3};
+      await tester.pump();
       expect(builds, 1);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
     });
 
     testWidgets('changing the manual dependency list replaces listeners',
