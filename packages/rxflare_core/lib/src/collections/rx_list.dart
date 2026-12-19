@@ -248,8 +248,9 @@ class RxList<T> extends RxState<List<T>> {
     newList[index] = newValue;
 
     if (notifyGlobal) {
+      // The RxList value setter also notifies all subscribed indexes because
+      // replacing the list may affect more than the explicitly updated index.
       value = newList;
-      notifyField(index);
     } else {
       updateFieldValue(newList, index);
     }
