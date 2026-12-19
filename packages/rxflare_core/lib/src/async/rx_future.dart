@@ -422,10 +422,21 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     }
 
     // soft error
-    if (hasData) {
-      value = AsyncSnapshot.withData(ConnectionState.done, data as T);
-    } else {
-      value = AsyncSnapshot.withError(ConnectionState.done, error, stack);
+    try {
+      if (hasData) {
+        value = AsyncSnapshot.withData(ConnectionState.done, data as T);
+      } else {
+        value = AsyncSnapshot.withError(ConnectionState.done, error, stack);
+      }
+    } catch (listenerError, listenerStack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: listenerError,
+          stack: listenerStack,
+          library: 'rxflare_core',
+          context: ErrorDescription('while notifying RxFuture error listeners'),
+        ),
+      );
     }
   }
 
