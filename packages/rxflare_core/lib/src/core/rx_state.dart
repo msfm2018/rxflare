@@ -582,8 +582,14 @@ class RxState<T> implements Disposable {
 
     _listeners.add(wrapper);
 
-    // Immediately emit current value once.
-    onData(_value);
+    // Immediately emit current value once. If it throws, roll back the
+    // registration because the caller never receives the cancellation handle.
+    try {
+      onData(_value);
+    } catch (_) {
+      _listeners.remove(wrapper);
+      rethrow;
+    }
 
     bool disposed = false;
     return () {
@@ -609,8 +615,14 @@ class RxState<T> implements Disposable {
 
     _listenersWithId.add(wrapper);
 
-    // Immediately emit current state once.
-    onData(_value, id);
+    // Immediately emit current state once. Roll back registration if the
+    // callback throws before the caller can receive its disposer.
+    try {
+      onData(_value, id);
+    } catch (_) {
+      _listenersWithId.remove(wrapper);
+      rethrow;
+    }
 
     bool cancelled = false;
     return () {
@@ -637,8 +649,14 @@ class RxState<T> implements Disposable {
 
     _listeners.add(wrapper);
 
-    // Initial trigger
-    wrapper(_value);
+    // Initial trigger. Do not retain a listener when its first invocation
+    // throws before the caller can receive the cancellation handle.
+    try {
+      wrapper(_value);
+    } catch (_) {
+      _listeners.remove(wrapper);
+      rethrow;
+    }
 
     bool cancelled = false;
     return () {
@@ -674,7 +692,12 @@ class RxState<T> implements Disposable {
       }
     }
 
-    onData(fieldValue);
+    try {
+      onData(fieldValue);
+    } catch (_) {
+      removeFieldListener(key, wrapper);
+      rethrow;
+    }
 
     bool cancelled = false;
     return () {
