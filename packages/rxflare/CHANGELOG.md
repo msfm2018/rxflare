@@ -1,4 +1,11 @@
 # Changelog
+
+## [2.1.1] - 2026-12-19
+
+### Fixed
+
+- Updated the umbrella package dependency to `rxflare_core ^2.1.1`, which
+  includes the queued force-refresh fix in `RxFuture`.
 ## [2.1.0]
 
 ### Fixed
