@@ -11,7 +11,7 @@ void main() {
       final fieldValues = <int?>[];
 
       map.bind((value) => globalValues.add(Map<String, int>.of(value)));
-      map.addFieldListener('b', fieldValues.add);
+      map.addFieldListener('b', (value) => fieldValues.add(value as int?));
 
       map['b'] = 2;
 
@@ -27,7 +27,7 @@ void main() {
       final removedValues = <int?>[];
 
       map.bind((value) => globalValues.add(Map<String, int>.of(value)));
-      map.addFieldListener('a', removedValues.add);
+      map.addFieldListener('a', (value) => removedValues.add(value as int?));
 
       expect(map.remove('a'), 1);
       expect(globalValues, [
@@ -47,7 +47,7 @@ void main() {
 
       map.bind((value) => globalValues.add(Map<String, int>.of(value)));
       for (final key in fieldValues.keys) {
-        map.addFieldListener(key, fieldValues[key]!.add);
+        map.addFieldListener(key, (value) => fieldValues[key]!.add(value as int?));
       }
 
       map.clear();
@@ -81,8 +81,8 @@ void main() {
       final fieldB = <int?>[];
       final globalValues = <Map<String, int>>[];
 
-      map.addFieldListener('a', fieldA.add);
-      map.addFieldListener('b', fieldB.add);
+      map.addFieldListener('a', (value) => fieldA.add(value as int?));
+      map.addFieldListener('b', (value) => fieldB.add(value as int?));
       map.bind((value) => globalValues.add(Map<String, int>.of(value)));
 
       batch(() {
