@@ -217,6 +217,35 @@ void main() {
       expect(await received.future, 'later');
     });
 
+    test('delayed sticky events are not replayed before their dispatch time',
+        () async {
+      final name = module();
+      final received = <String>[];
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 10,
+        data: 'delayed',
+        sticky: true,
+        delay: const Duration(milliseconds: 30),
+      );
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 10,
+        sticky: true,
+        callback: (id, uuid, data) async {
+          received.add(data);
+        },
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(received, isEmpty);
+
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(received, ['delayed']);
+    });
+
     test('clearAll cancels delayed events that have not entered the queue',
         () async {
       final name = module();
