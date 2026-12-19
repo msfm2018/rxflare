@@ -57,6 +57,15 @@ void main() {
       expect(count, 0);
     });
 
+    test('mutations after dispose report no change', () {
+      final set = RxSet<int>({1, 2});
+      set.dispose();
+
+      expect(set.add(3), isFalse);
+      expect(set.remove(1), isFalse);
+      expect(set.rawValue, {1, 2});
+    });
+
     test('set view is unmodifiable', () {
       final set = RxSet<String>({'a', 'b'});
       final view = set.set;
