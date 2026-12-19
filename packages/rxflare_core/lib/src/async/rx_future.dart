@@ -566,6 +566,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     _depDisposers.clear();
 
     _cache = null;
+    _hasCache = false;
     _cacheTime = null;
     _lastSoftError = null;
 
