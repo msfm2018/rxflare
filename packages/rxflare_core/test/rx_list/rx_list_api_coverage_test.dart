@@ -66,6 +66,27 @@ void main() {
       list.dispose();
     });
 
+    test('structural mutations notify readers of affected indexes', () {
+      final list = RxList<int>([10, 20, 30]);
+      final seen = <int>[];
+      final cancel = list.listenByKey(1, (value) => seen.add(value as int));
+      seen.clear();
+
+      list.insert(0, 5);
+      expect(seen, [10]);
+
+      seen.clear();
+      list.removeAt(0);
+      expect(seen, [20]);
+
+      seen.clear();
+      list.value = [1, 2, 3];
+      expect(seen, [2]);
+
+      cancel();
+      list.dispose();
+    });
+
     test('updateAt avoids notifications for an equal value', () {
       final list = RxList<int>([10, 20]);
       var fieldCalls = 0;
