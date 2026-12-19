@@ -262,7 +262,7 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
       return;
     }
 
-    // cache hit
+    // Cache restoration does not allocate a request slot.
     if (!_forceRefresh && _cacheValid()) {
       _restoreCache();
       return;
@@ -271,53 +271,55 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     // The cache decision has consumed the force-refresh flag.
     _forceRefresh = false;
 
-    // cancel previous
+    // Cancel the previous request, if any, before allocating this slot.
     _cancelCurrentRequest();
 
     _runningRequests++;
 
     final currentRequestId = ++_requestId;
-
     final token = CancelToken();
-
     _cancelToken = token;
 
-    T result;
     try {
-      // Loading notifications can invoke user listeners synchronously. Keep
-      // this inside the request lifecycle so a throwing listener cannot leak
-      // the concurrency slot allocated above.
-      _setLoadingState();
+      T result;
 
-      result = await _runWithRetry(token);
-    } catch (e, s) {
+      try {
+        // Loading notifications can invoke user listeners synchronously.
+        // Keep this inside the request lifecycle so a throwing listener
+        // cannot leak the concurrency slot.
+        _setLoadingState();
+        result = await _runWithRetry(token);
+      } catch (error, stack) {
+        if (_isRequestValid(currentRequestId, token)) {
+          _onError(error, stack);
+        }
+        return;
+      }
+
       if (!_isRequestValid(currentRequestId, token)) {
         return;
       }
 
-      _onError(e, s);
-      return;
-    }
-
-    if (!_isRequestValid(currentRequestId, token)) {
-      return;
-    }
-
-    // Publish outside the loader error handler. RxState notifies listeners
-    // synchronously, so a subscriber exception here must not be mistaken for
-    // a loader failure or overwrite a successful result with a soft error.
-    try {
-      _onSuccess(result);
-    } catch (e, s) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'rxflare_core',
-          context: ErrorDescription('while notifying RxFuture success listeners'),
-        ),
-      );
+      // Publish outside the loader error handler. RxState notifies listeners
+      // synchronously, so a subscriber exception here must not be mistaken
+      // for a loader failure or overwrite a successful result with a soft error.
+      try {
+        _onSuccess(result);
+      } catch (error, stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'rxflare_core',
+            context: ErrorDescription(
+              'while notifying RxFuture success listeners',
+            ),
+          ),
+        );
+      }
     } finally {
+      // Every allocated slot is released on success, loader failure,
+      // cancellation, disposal, and synchronous listener failure.
       _runningRequests--;
 
       if (_cancelToken == token) {
@@ -326,7 +328,8 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
       // A newer refresh may have been coalesced while this request occupied
       // the last slot. Start it now rather than losing that refresh.
-      if (_requestPending && !isDisposed &&
+      if (_requestPending &&
+          !isDisposed &&
           _runningRequests < maxConcurrentRequests) {
         _requestPending = false;
         _startRequest(fromQueue: true);
