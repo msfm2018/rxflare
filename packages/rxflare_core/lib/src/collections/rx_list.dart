@@ -15,6 +15,34 @@ class RxList<T> extends RxState<List<T>> {
   /// Creates a reactive list with an initial value.
   RxList(super.initial);
 
+  /// Replacing the list can change the value at any subscribed index.
+  /// Preserve field-level reactivity for structural and whole-list updates.
+  @override
+  set value(List<T> newValue) {
+    if (isDisposed || deepEquals(rawValue, newValue)) return;
+
+    Object? firstError;
+    StackTrace? firstStack;
+
+    try {
+      super.value = newValue;
+    } catch (error, stackTrace) {
+      firstError = error;
+      firstStack = stackTrace;
+    }
+
+    try {
+      notifyAllFields();
+    } catch (error, stackTrace) {
+      firstError ??= error;
+      firstStack ??= stackTrace;
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
+    }
+  }
+
   /// Gets the element at [index].
   ///
   /// This access is tracked by the reactive system, meaning:
