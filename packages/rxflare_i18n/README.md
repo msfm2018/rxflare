@@ -82,10 +82,10 @@ void main() {
 ### Locale selection
 
 - `supported` defines the locales supported by the application. If omitted, the package uses its built-in default list.
-- `initialLocale`, when supplied, is resolved against `supported`: exact language-and-country match first, then language-only match, then the first supported locale.
-- If `initialLocale` is omitted, the system locale is resolved using the same matching rules.
-- `followSystem: true` (the default) tracks system locale changes.
-- `followSystem: false` keeps the initially resolved locale until the application changes it.
+- `initialLocale`, when supplied, is first resolved against `supported`: exact language-and-country match first, then language-only match, then the first supported locale.
+- If `initialLocale` is omitted, the system locale is used for the initial resolution.
+- `followSystem: true` (the default) immediately synchronizes to the current system locale during initialization and continues tracking later system locale changes. Therefore, the system locale can override the supplied `initialLocale` when it is supported.
+- `followSystem: false` keeps the resolved `initialLocale` (or resolved system locale when no initial locale is supplied) until the application changes it.
 
 For example, if the system locale is `zh_TW` and only `zh` is supported, the language-only match is selected.
 
