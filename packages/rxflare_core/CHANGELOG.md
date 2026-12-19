@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.3] - 2026-12-19
+
+### Fixed
+
+- `RxEventBus`: sticky events with a `null` payload are now delivered to late
+  subscribers. Sticky lookup checks whether the event key exists instead of
+  treating a stored `null` value as if no event had been cached.
+
 ## [2.1.2] - 2026-12-19
 
 ### Fixed
