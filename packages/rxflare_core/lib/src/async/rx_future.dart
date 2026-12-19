@@ -371,8 +371,10 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     value = AsyncSnapshot.withData(ConnectionState.done, _cache as T);
 
     // stale-while-revalidate
+    // Force the revalidation to bypass this still-valid cache entry; otherwise
+    // refresh() would restore the same stale cache and recursively refresh it.
     if (_isCacheStale()) {
-      refresh();
+      refresh(force: true);
     }
   }
 
