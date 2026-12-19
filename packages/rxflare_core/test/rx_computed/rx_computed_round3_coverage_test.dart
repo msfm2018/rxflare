@@ -37,7 +37,7 @@ void main() {
       second.dispose();
     });
 
-    test('switches field dependencies and removes the previous field listener', () {
+    test('switches field dependencies and removes the previous field listener', () async {
       final chooseA = RxState<bool>(true);
       final fields = RxState<Map<String, int>>({'a': 1, 'b': 2});
       var computations = 0;
