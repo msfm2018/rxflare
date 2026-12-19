@@ -159,6 +159,33 @@ void main() {
       stop();
     });
 
+    test('reading one key does not react to unrelated key shape changes',
+        () async {
+      final map = RxMap<String, int>({'a': 1});
+      final observed = <int?>[];
+
+      final stop = effect(() {
+        observed.add(map['a']);
+      });
+
+      expect(observed, [1]);
+
+      map['b'] = 2;
+      await flushEffects();
+      expect(observed, [1]);
+
+      map.remove('b');
+      await flushEffects();
+      expect(observed, [1]);
+
+      map['a'] = 3;
+      await flushEffects();
+      expect(observed, [1, 3]);
+
+      stop();
+      map.dispose();
+    });
+
     test('length tracks key additions and removals, not value replacements',
         () async {
       final map = RxMap<String, int>({'a': 1});

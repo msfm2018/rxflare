@@ -86,9 +86,15 @@ class RxComputed<T> extends RxState<T> {
     try {
       RxStack.push(context);
 
-      final newValue = compute();
+      late final T newValue;
+      try {
+        newValue = compute();
+      } finally {
+        // Keep dependency tracking aligned with every evaluation, including
+        // failed ones, so later changes can recover a computed value.
+        _updateDeps(context);
+      }
 
-      _updateDeps(context);
       internalUpdate(newValue);
     } finally {
       RxStack.pop();

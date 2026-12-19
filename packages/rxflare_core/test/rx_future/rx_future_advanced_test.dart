@@ -66,6 +66,38 @@ void main() {
       future.dispose();
     });
 
+    test('cancellation during retry backoff prevents another loader call',
+        () async {
+      var calls = 0;
+      CancelToken? token;
+      final future = RxFuture<int>(
+        (value) async {
+          calls++;
+          token = value;
+          if (calls == 1) throw StateError('temporary failure');
+          return 42;
+        },
+        maxRetries: 2,
+        retryDelay: const Duration(milliseconds: 60),
+        skipInitialRequest: true,
+      );
+
+      future.refresh(force: true);
+      await _flush();
+      expect(calls, 1);
+      expect(future.isRequesting, isTrue);
+
+      future.cancel();
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      await _flush();
+
+      expect(token!.isCanceled, isTrue);
+      expect(calls, 1,
+          reason: 'a canceled retry must not call the loader again');
+      expect(future.isRequesting, isFalse);
+      future.dispose();
+    });
+
     test('uses a fresh cache without issuing another request', () async {
       var calls = 0;
       final future = RxFuture<int>(

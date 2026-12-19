@@ -37,6 +37,40 @@ void main() {
       second.dispose();
     });
 
+    test('updates dependencies even when recomputation throws', () {
+      final useSecond = RxState<bool>(false);
+      final first = RxState<int>(1);
+      final second = RxState<int>(2);
+      var shouldThrow = false;
+
+      final result = computed(() {
+        if (useSecond.value) {
+          final value = second.value;
+          if (shouldThrow) throw StateError('temporary computation failure');
+          return value;
+        }
+        return first.value;
+      });
+
+      expect(result.value, 1);
+      shouldThrow = true;
+      expect(() => useSecond.value = true, throwsA(isA<StateError>()));
+
+      // The failed evaluation read second, so it must become a dependency.
+      shouldThrow = false;
+      second.value = 3;
+      expect(result.value, 3);
+
+      // The previous branch dependency must have been detached.
+      first.value = 10;
+      expect(result.value, 3);
+
+      result.dispose();
+      useSecond.dispose();
+      first.dispose();
+      second.dispose();
+    });
+
     test('switches field dependencies and removes the previous field listener', () async {
       final chooseA = RxState<bool>(true);
       final fields = RxState<Map<String, int>>({'a': 1, 'b': 2});

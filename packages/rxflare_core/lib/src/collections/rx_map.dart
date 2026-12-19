@@ -30,10 +30,10 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   /// - [id]: optional identifier for debugging or registry
   /// - [name]: optional human-readable name
   RxMap(
-    super.initial, {
+    Map<K, V> initial, {
     super.id,
     super.name,
-  });
+  }) : super(Map<K, V>.of(initial));
 
   /// Gets the value associated with [key].
   ///
@@ -43,10 +43,8 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   ///
   /// Returns `null` if the key does not exist or value is null.
   V? operator [](K key) {
-    RxStack.register(this);
     RxStack.registerField(this, key);
-
-    return value[key];
+    return rawValue[key];
   }
 
   /// Sets the [newValue] for the given [key].
@@ -61,6 +59,8 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   /// (`length`, `containsKey`, iterating `value`) are notified as well.
 
   void operator []=(K key, V newValue) {
+    if (isDisposed) return;
+
     final current = rawValue;
     final isNewKey = !current.containsKey(key);
 
@@ -100,6 +100,8 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   ///
   /// Notifies whole-map listeners and listeners of [key].
   V? remove(K key) {
+    if (isDisposed) return null;
+
     final current = rawValue;
     if (!current.containsKey(key)) return null;
 
@@ -133,6 +135,8 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   /// Removes every entry. Notifies whole-map listeners and listeners of every
   /// key that was removed. Does nothing if the map is already empty.
   void clear() {
+    if (isDisposed) return;
+
     final current = rawValue;
     if (current.isEmpty) return;
 

@@ -3,6 +3,16 @@ import 'package:rxflare_core/rxflare_core.dart';
 
 void main() {
   group('RxList collection API coverage', () {
+    test('constructor copies the initial list', () {
+      final source = [1, 2];
+      final list = RxList<int>(source);
+
+      source.add(3);
+
+      expect(list.value, [1, 2]);
+      list.dispose();
+    });
+
     test('filtering, searching and predicate helpers return expected values',
         () {
       final list = RxList<int>([1, 2, 3, 4, 2]);
@@ -66,6 +76,46 @@ void main() {
       list.dispose();
     });
 
+    test('structural mutations notify readers of affected indexes', () {
+      final list = RxList<int>([10, 20, 30]);
+      final seen = <int>[];
+      final cancel = list.listenByKey(1, (value) => seen.add(value as int));
+      seen.clear();
+
+      list.insert(0, 5);
+      expect(seen, [10]);
+
+      seen.clear();
+      list.removeAt(0);
+      expect(seen, [20]);
+
+      seen.clear();
+      list.value = [1, 2, 3];
+      expect(seen, isEmpty);
+
+      cancel();
+      list.dispose();
+    });
+
+    test('append operations notify listeners for newly available indexes', () {
+      final list = RxList<int>([10]);
+      final seen = <int?>[];
+      final cancelOne = list.listenByKey(1, (value) => seen.add(value as int?));
+      final cancelTwo = list.listenByKey(2, (value) => seen.add(value as int?));
+      seen.clear();
+
+      list.add(20);
+      expect(seen, [20]);
+
+      seen.clear();
+      list.addAll([30, 40]);
+      expect(seen, [30]);
+
+      cancelOne();
+      cancelTwo();
+      list.dispose();
+    });
+
     test('updateAt avoids notifications for an equal value', () {
       final list = RxList<int>([10, 20]);
       var fieldCalls = 0;
@@ -83,6 +133,24 @@ void main() {
       list.dispose();
     });
 
+    test('updateAt with global notification preserves global-only semantics', () {
+      final list = RxList<int>([10, 20]);
+      var fieldCalls = 0;
+      var globalCalls = 0;
+      final cancelField = list.listenByKey(1, (_) => fieldCalls++);
+      final cancelGlobal = list.listen((_) => globalCalls++);
+      fieldCalls = 0;
+      globalCalls = 0;
+
+      list.updateAt(0, 11, notifyGlobal: true);
+
+      expect(fieldCalls, 0);
+      expect(globalCalls, 1);
+      cancelField();
+      cancelGlobal();
+      list.dispose();
+    });
+
     test('bulk update methods do nothing when no element changes', () {
       final list = RxList<int>([1, 2, 3]);
       var calls = 0;
@@ -96,6 +164,89 @@ void main() {
       expect(calls, 0);
 
       cancel();
+      list.dispose();
+    });
+
+    test('removeWhere evaluates its predicate exactly once per item', () {
+      final list = RxList<int>([1, 2, 3, 4]);
+      final visited = <int>[];
+
+      list.removeWhere((value) {
+        visited.add(value);
+        return value.isEven;
+      });
+
+      expect(visited, [1, 2, 3, 4]);
+      expect(list.value, [1, 3]);
+      list.dispose();
+    });
+
+    test('mutations after dispose do not report or evaluate changes', () {
+      final list = RxList<int>([1, 2]);
+      list.dispose();
+      var predicateCalls = 0;
+
+      expect(list.remove(1), isFalse);
+      list.removeWhere((value) {
+        predicateCalls++;
+        return true;
+      });
+
+      expect(predicateCalls, 0);
+      expect(list.value, [1, 2]);
+    });
+
+    test('structural mutations do not notify still-out-of-range indexes', () {
+      final list = RxList<int>([10, 20, 30]);
+      final indexThree = <int?>[];
+      final indexFour = <int?>[];
+      final cancelThree =
+          list.listenByKey(3, (value) => indexThree.add(value as int?));
+      final cancelFour =
+          list.listenByKey(4, (value) => indexFour.add(value as int?));
+      indexThree.clear();
+      indexFour.clear();
+
+      list.insert(1, 15);
+      expect(indexThree, [30]);
+      expect(indexFour, isEmpty);
+
+      indexThree.clear();
+      list.removeAt(0);
+      expect(indexThree, [null]);
+      expect(indexFour, isEmpty);
+
+      cancelThree();
+      cancelFour();
+      list.dispose();
+    });
+
+    test('removeWhere and clear only notify previously valid indexes', () {
+      final list = RxList<int>([1, 2, 3, 4]);
+      final lastIndexValues = <int?>[];
+      final outOfRangeValues = <int?>[];
+      final cancelLast =
+          list.listenByKey(3, (value) => lastIndexValues.add(value as int?));
+      final cancelOutOfRange =
+          list.listenByKey(5, (value) => outOfRangeValues.add(value as int?));
+      lastIndexValues.clear();
+      outOfRangeValues.clear();
+
+      list.removeWhere((value) => value.isEven);
+      expect(lastIndexValues, [null]);
+      expect(outOfRangeValues, isEmpty);
+
+      final firstIndexValues = <int?>[];
+      final cancelFirst =
+          list.listenByKey(0, (value) => firstIndexValues.add(value as int?));
+      firstIndexValues.clear();
+      list.clear();
+      expect(firstIndexValues, [null]);
+      expect(outOfRangeValues, isEmpty);
+
+      cancelFirst();
+      cancelLast();
+      cancelOutOfRange();
       list.dispose();
     });
 

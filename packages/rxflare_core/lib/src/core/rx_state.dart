@@ -390,6 +390,32 @@ class RxState<T> implements Disposable {
     RxBatch.scheduleField(this, field);
   }
 
+  /// Notifies registered fields matching [predicate].
+  ///
+  /// Collection subclasses use this for structural mutations that affect a
+  /// range of keys or indexes. Notifications still respect [batch].
+  @protected
+  void notifyFieldsWhere(bool Function(dynamic field) predicate) {
+    final fields = _fieldListeners.keys
+        .where(predicate)
+        .toList(growable: false);
+    Object? firstError;
+    StackTrace? firstStack;
+
+    for (final field in fields) {
+      try {
+        RxBatch.scheduleField(this, field);
+      } catch (error, stackTrace) {
+        firstError ??= error;
+        firstStack ??= stackTrace;
+      }
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
+    }
+  }
+
   /// Immediately notifies field listeners (used by the batch flusher).
   ///
   /// Intended for [RxBatch] and framework internals; app code should prefer
@@ -582,8 +608,14 @@ class RxState<T> implements Disposable {
 
     _listeners.add(wrapper);
 
-    // Immediately emit current value once.
-    onData(_value);
+    // Immediately emit current value once. If it throws, roll back the
+    // registration because the caller never receives the cancellation handle.
+    try {
+      onData(_value);
+    } catch (_) {
+      _listeners.remove(wrapper);
+      rethrow;
+    }
 
     bool disposed = false;
     return () {
@@ -609,8 +641,14 @@ class RxState<T> implements Disposable {
 
     _listenersWithId.add(wrapper);
 
-    // Immediately emit current state once.
-    onData(_value, id);
+    // Immediately emit current state once. Roll back registration if the
+    // callback throws before the caller can receive its disposer.
+    try {
+      onData(_value, id);
+    } catch (_) {
+      _listenersWithId.remove(wrapper);
+      rethrow;
+    }
 
     bool cancelled = false;
     return () {
@@ -637,8 +675,14 @@ class RxState<T> implements Disposable {
 
     _listeners.add(wrapper);
 
-    // Initial trigger
-    wrapper(_value);
+    // Initial trigger. Do not retain a listener when its first invocation
+    // throws before the caller can receive the cancellation handle.
+    try {
+      wrapper(_value);
+    } catch (_) {
+      _listeners.remove(wrapper);
+      rethrow;
+    }
 
     bool cancelled = false;
     return () {
@@ -674,7 +718,12 @@ class RxState<T> implements Disposable {
       }
     }
 
-    onData(fieldValue);
+    try {
+      onData(fieldValue);
+    } catch (_) {
+      removeFieldListener(key, wrapper);
+      rethrow;
+    }
 
     bool cancelled = false;
     return () {

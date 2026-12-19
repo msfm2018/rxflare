@@ -201,7 +201,6 @@ class RxPagedList<T> extends RxState<int> {
     _forced.clear();
     _queue.clear();
     _errors.clear();
-    _active = 0;
 
     if (!_totalKnown) {
       _knownLength = 0;
@@ -334,10 +333,19 @@ class RxPagedList<T> extends RxState<int> {
       error = e;
     }
 
-    // 已 invalidate 或已 dispose：丢弃结果，也不要动新一代的计数
-    if (isDisposed || gen != _generation) return;
-
+    // Count the loader until its Future actually completes, even when its
+    // generation has been invalidated. Otherwise invalidate() could reset the
+    // counter and start maxConcurrent more loaders while old ones still run.
     _active--;
+
+    // A stale generation must not mutate the new generation's page state,
+    // but releasing its real concurrency slot must allow the new queue to run.
+    if (isDisposed) return;
+    if (gen != _generation) {
+      _pump();
+      return;
+    }
+
     _pending.remove(pageNo);
     _forced.remove(pageNo);
 

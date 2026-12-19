@@ -99,6 +99,58 @@ void main() {
       expect(received, [null]);
     });
 
+    test('once listener consumes a sticky event only once', () async {
+      final module = 'test_once_sticky_${DateTime.now().microsecondsSinceEpoch}';
+      final received = <String>[];
+
+      RxEventBus.notify(
+        module: module,
+        eventID: 8,
+        data: 'cached',
+        sticky: true,
+      );
+
+      RxEventBus.once<String>(
+        module: module,
+        eventID: 8,
+        sticky: true,
+        callback: (id, uuid, data) async => received.add(data),
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      RxEventBus.notify(module: module, eventID: 8, data: 'next');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(received, ['cached']);
+    });
+
+    test('removed listener does not receive a queued sticky callback', () async {
+      final module = 'test_removed_sticky_${DateTime.now().microsecondsSinceEpoch}';
+      final received = <String>[];
+      Future<void> callback(int id, String uuid, String data) async {
+        received.add(data);
+      }
+
+      RxEventBus.notify(
+        module: module,
+        eventID: 9,
+        data: 'cached',
+        sticky: true,
+      );
+      RxEventBus.on<String>(
+        module: module,
+        eventID: 9,
+        sticky: true,
+        callback: callback,
+      );
+
+      // Sticky delivery is deferred to a microtask; remove before it runs.
+      RxEventBus.off(module: module, eventID: 9, callback: callback);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(received, isEmpty);
+    });
+
     test('different eventID does not cross-deliver', () async {
       final module = 'test_id_${DateTime.now().microsecondsSinceEpoch}';
       final received = <int>[];

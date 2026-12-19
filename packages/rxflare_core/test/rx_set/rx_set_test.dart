@@ -3,6 +3,16 @@ import 'package:rxflare_core/rxflare_core.dart';
 
 void main() {
   group('RxSet', () {
+    test('constructor copies the initial set', () {
+      final source = <int>{1, 2};
+      final set = RxSet<int>(source);
+
+      source.add(3);
+
+      expect(set.value, {1, 2});
+      set.dispose();
+    });
+
     test('create and basic getters', () {
       final set = RxSet<int>({1, 2, 3});
       expect(set.length, 3);
@@ -55,6 +65,15 @@ void main() {
       final removed = set.remove(99);
       expect(removed, isFalse);
       expect(count, 0);
+    });
+
+    test('mutations after dispose report no change', () {
+      final set = RxSet<int>({1, 2});
+      set.dispose();
+
+      expect(set.add(3), isFalse);
+      expect(set.remove(1), isFalse);
+      expect(set.value, {1, 2});
     });
 
     test('set view is unmodifiable', () {

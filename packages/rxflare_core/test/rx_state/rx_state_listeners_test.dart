@@ -62,6 +62,93 @@ void main() {
     });
   });
 
+  group('listener registration rollback', () {
+    test('listen removes its subscription when the initial callback throws', () {
+      final state = 0.rx;
+      var calls = 0;
+
+      expect(
+        () => state.listen((_) {
+          calls++;
+          throw StateError('initial listen failed');
+        }),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(calls, 1);
+      expect(() => state.value = 1, returnsNormally);
+      expect(calls, 1);
+      state.dispose();
+    });
+
+    test('listenWithId removes its subscription when the initial callback throws',
+        () {
+      final state = 0.rx;
+      var calls = 0;
+
+      expect(
+        () => state.listenWithId((_, __) {
+          calls++;
+          throw StateError('initial listenWithId failed');
+        }),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(calls, 1);
+      expect(() => state.value = 1, returnsNormally);
+      expect(calls, 1);
+      state.dispose();
+    });
+
+    test('listenWhere removes its subscription when the initial callback throws',
+        () {
+      final state = 0.rx;
+      var calls = 0;
+
+      expect(
+        () => state.listenWhere(
+          (_) => true,
+          (_) {
+            calls++;
+            throw StateError('initial listenWhere failed');
+          },
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(calls, 1);
+      expect(() => state.value = 1, returnsNormally);
+      expect(calls, 1);
+      state.dispose();
+    });
+
+    test('listenByKey removes its subscription when the initial callback throws',
+        () {
+      final state = RxState<Map<String, int>>({'count': 0});
+      var calls = 0;
+
+      expect(
+        () => state.listenByKey('count', (_) {
+          calls++;
+          throw StateError('initial listenByKey failed');
+        }),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(calls, 1);
+      expect(
+        () => state.updateField(
+          'count',
+          1,
+          mapCopier: (source) => Map<String, int>.of(source.cast<String, int>()),
+        ),
+        returnsNormally,
+      );
+      expect(calls, 1);
+      state.dispose();
+    });
+  });
+
   group('listenWhere', () {
     test('only emits values that pass the predicate', () {
       final s = 0.rx;

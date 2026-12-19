@@ -13,7 +13,46 @@ import '../core/rx_stack.dart';
 /// should be minimized and only triggered for specific dependencies.
 class RxList<T> extends RxState<List<T>> {
   /// Creates a reactive list with an initial value.
-  RxList(super.initial);
+  /// Creates a reactive list from a defensive copy of [initial].
+  RxList(List<T> initial) : super(List<T>.of(initial));
+
+  /// Replaces the list after a structural mutation and notifies index readers
+  /// in the affected range [firstAffectedIndex, lastAffectedIndex). When the
+  /// upper bound is omitted, all registered indexes at or after the first
+  /// affected index are notified. Whole-list assignments remain global-only.
+  void _replaceStructure(
+    List<T> newList,
+    int firstAffectedIndex, {
+    int? lastAffectedIndex,
+  }) {
+    if (isDisposed || deepEquals(rawValue, newList)) return;
+
+    Object? firstError;
+    StackTrace? firstStack;
+
+    try {
+      super.value = newList;
+    } catch (error, stackTrace) {
+      firstError = error;
+      firstStack = stackTrace;
+    }
+
+    try {
+      notifyFieldsWhere(
+        (field) =>
+            field is int &&
+            field >= firstAffectedIndex &&
+            (lastAffectedIndex == null || field < lastAffectedIndex),
+      );
+    } catch (error, stackTrace) {
+      firstError ??= error;
+      firstStack ??= stackTrace;
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
+    }
+  }
 
   /// Gets the element at [index].
   ///
@@ -220,8 +259,8 @@ class RxList<T> extends RxState<List<T>> {
     newList[index] = newValue;
 
     if (notifyGlobal) {
+      // Whole-list replacement intentionally notifies global listeners only.
       value = newList;
-      notifyField(index);
     } else {
       updateFieldValue(newList, index);
     }
@@ -232,23 +271,41 @@ class RxList<T> extends RxState<List<T>> {
   /// This creates a new list instance to maintain immutability guarantees
   /// required by the reactive system.
   void add(T item) {
+    final firstNewIndex = rawValue.length;
     final newList = List<T>.of(rawValue)..add(item);
 
-    value = newList;
+    _replaceStructure(
+      newList,
+      firstNewIndex,
+      lastAffectedIndex: newList.length,
+    );
   }
 
   /// Adds multiple items to the list.
   ///
   /// This creates a new list instance to ensure reactivity.
   void addAll(Iterable<T> items) {
-    value = List<T>.of(rawValue)..addAll(items);
+    final firstNewIndex = rawValue.length;
+    final newList = List<T>.of(rawValue)..addAll(items);
+    if (newList.length == firstNewIndex) return;
+
+    _replaceStructure(
+      newList,
+      firstNewIndex,
+      lastAffectedIndex: newList.length,
+    );
   }
 
   /// Inserts an item at the given index.
   ///
   /// A new list instance is created to trigger reactive updates.
   void insert(int index, T item) {
-    value = List<T>.of(rawValue)..insert(index, item);
+    final newList = List<T>.of(rawValue)..insert(index, item);
+    _replaceStructure(
+      newList,
+      index,
+      lastAffectedIndex: newList.length,
+    );
   }
 
   /// Removes the first occurrence of the given item.
@@ -256,9 +313,17 @@ class RxList<T> extends RxState<List<T>> {
   /// Returns `true` if the item was removed, otherwise `false`.
   /// A new list instance is assigned if removal succeeds.
   bool remove(T item) {
+    if (isDisposed) return false;
+
     final newList = List<T>.of(rawValue);
-    if (newList.remove(item)) {
-      value = newList;
+    final index = newList.indexOf(item);
+    if (index >= 0) {
+      newList.removeAt(index);
+      _replaceStructure(
+        newList,
+        index,
+        lastAffectedIndex: newList.length + 1,
+      );
       return true;
     }
     return false;
@@ -279,14 +344,38 @@ class RxList<T> extends RxState<List<T>> {
   ///
   /// A new list instance is created to notify listeners.
   void removeWhere(bool Function(T) test) {
-    value = List<T>.of(rawValue)..removeWhere(test);
+    if (isDisposed) return;
+
+    final oldLength = rawValue.length;
+    final newList = <T>[];
+    var firstAffectedIndex = -1;
+
+    for (var index = 0; index < oldLength; index++) {
+      final item = rawValue[index];
+      if (test(item)) {
+        firstAffectedIndex = firstAffectedIndex < 0
+            ? index
+            : firstAffectedIndex;
+      } else {
+        newList.add(item);
+      }
+    }
+
+    if (firstAffectedIndex < 0) return;
+    _replaceStructure(
+      newList,
+      firstAffectedIndex,
+      lastAffectedIndex: oldLength,
+    );
   }
 
   /// Clears all elements from the list.
   ///
   /// Resets the list to an empty state and notifies listeners.
   void clear() {
-    value = <T>[];
+    final oldLength = rawValue.length;
+    if (oldLength == 0) return;
+    _replaceStructure(<T>[], 0, lastAffectedIndex: oldLength);
   }
 
   /// Removes the element at [index].
@@ -297,7 +386,11 @@ class RxList<T> extends RxState<List<T>> {
   void removeAt(int index) {
     final newList = List<T>.of(rawValue)..removeAt(index);
 
-    value = newList;
+    _replaceStructure(
+      newList,
+      index,
+      lastAffectedIndex: newList.length + 1,
+    );
   }
 
   /// Returns the underlying raw list.

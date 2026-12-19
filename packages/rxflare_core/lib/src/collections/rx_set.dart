@@ -31,7 +31,8 @@ import '../core/rx_stack.dart';
 /// - Fine-grained dependency tracking support
 class RxSet<T> extends RxState<Set<T>> {
   /// Creates a reactive set with an initial value.
-  RxSet(super.initial);
+  /// Creates a reactive set from a defensive copy of [initial].
+  RxSet(Set<T> initial) : super(Set<T>.of(initial));
 
   /// Adds [item] to the set.
   ///
@@ -42,6 +43,8 @@ class RxSet<T> extends RxState<Set<T>> {
   /// - If the item is new, a new Set instance is created
   /// - Reactive listeners are notified via state update
   bool add(T item) {
+    if (isDisposed) return false;
+
     final newSet = Set<T>.of(rawValue);
 
     final added = newSet.add(item);
@@ -62,6 +65,8 @@ class RxSet<T> extends RxState<Set<T>> {
   /// - If removed successfully, a new Set instance is created
   /// - Reactive listeners are notified via state update
   bool remove(T item) {
+    if (isDisposed) return false;
+
     final newSet = Set<T>.of(rawValue);
 
     final removed = newSet.remove(item);

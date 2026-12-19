@@ -43,7 +43,11 @@ void main() {
       1,
       reason: 'notifyGlobal=true should notify global listeners.',
     );
-    expect(indexCount, 1);
+    expect(
+      indexCount,
+      0,
+      reason: 'notifyGlobal=true should preserve global-only semantics.',
+    );
 
     // 场景三：更新为相同值，不应该产生任何通知。
     globalCount = 0;

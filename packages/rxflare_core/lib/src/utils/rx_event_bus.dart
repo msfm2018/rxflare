@@ -163,9 +163,16 @@ class RxEventBus {
     if (sticky && stickyEvents != null && stickyEvents.containsKey(eventID)) {
       final stickyData = stickyEvents[eventID];
       Future.microtask(() async {
+        // The listener may have been removed (or the bus cleared) before this
+        // microtask runs. Re-check the live registry to avoid calling disposed
+        // owners and to preserve once/token removal semantics.
+        if (!(_listeners[module]?[eventID]?.contains(wrapper) ?? false)) {
+          return;
+        }
         try {
-          // Await so that errors from an async callback are caught too.
-          await callback(eventID, "sticky", stickyData as T);
+          // Dispatch through the wrapper so once listeners unregister exactly
+          // as they do for regular queued events.
+          await wrapper.wrapperCallback(eventID, "sticky", stickyData);
         } catch (e, s) {
           RxDebug.log(' Sticky callback error: $e\n$s');
         }
