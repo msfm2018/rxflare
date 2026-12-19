@@ -183,7 +183,10 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
 
   void _listenDependencies() {
     for (final dep in dependencies) {
-      final disposer = dep.listen((_) {
+      // bind() registers without an immediate initial emission. This keeps
+      // dependency wiring from bypassing skipInitialRequest or duplicating the
+      // constructor's own initial request.
+      final disposer = dep.bind((_) {
         refresh(force: true);
       });
 
