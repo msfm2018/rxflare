@@ -504,19 +504,60 @@ class RxState<T> implements Disposable {
     void Function(Object error)? onError,
   }) async {
     if (_disposed) return;
-    onLoading?.call(true);
+
+    Object? firstError;
+    StackTrace? firstStack;
 
     try {
+      onLoading?.call(true);
       final result = await asyncAction();
       if (!_disposed) update(result);
-    } catch (e, stack) {
-      RxDebug.log("RxState(${name ?? id}) runAsync error: $e\n$stack");
+    } catch (error, stack) {
+      firstError = error;
+      firstStack = stack;
+      RxDebug.log(
+        "RxState(${name ?? id}) runAsync error: $error\n$stack",
+      );
 
-      onError?.call(e);
-
-      rethrow;
+      try {
+        onError?.call(error);
+      } catch (callbackError, callbackStack) {
+        // A status callback must not hide the failure from the async action.
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: callbackError,
+            stack: callbackStack,
+            library: 'rxflare_core',
+            context: ErrorDescription('while notifying RxState onError'),
+          ),
+        );
+      }
     } finally {
-      onLoading?.call(false);
+      try {
+        onLoading?.call(false);
+      } catch (callbackError, callbackStack) {
+        if (firstError == null) {
+          firstError = callbackError;
+          firstStack = callbackStack;
+        } else {
+          // Preserve the original operation error when the final status
+          // callback also fails.
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: callbackError,
+              stack: callbackStack,
+              library: 'rxflare_core',
+              context: ErrorDescription(
+                'while notifying RxState onLoading(false)',
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
     }
   }
 
