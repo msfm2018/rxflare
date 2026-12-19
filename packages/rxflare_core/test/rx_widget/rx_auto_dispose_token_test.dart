@@ -40,20 +40,32 @@ void main() {
       module: module,
       eventID: 1,
       token: extensionToken,
-      callback: (_, __, data) async => received.add(data),
+      callback: (_, __, data) async {
+        received.add(data);
+      },
     );
     RxEventBus.on<String>(
       module: module,
       eventID: 2,
       token: hostToken,
-      callback: (_, __, data) async => received.add(data),
+      callback: (_, __, data) async {
+        received.add(data);
+      },
     );
 
-    await tester.pumpWidget(const SizedBox());
-
+    // Both subscriptions are active before the host is disposed.
     RxEventBus.notify(module: module, eventID: 1, data: 'extension');
     RxEventBus.notify(module: module, eventID: 2, data: 'host');
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await tester.idle();
+    expect(received, unorderedEquals(['extension', 'host']));
+
+    received.clear();
+    await tester.pumpWidget(const SizedBox());
+
+    // Disposing the host must unregister both tokens.
+    RxEventBus.notify(module: module, eventID: 1, data: 'extension');
+    RxEventBus.notify(module: module, eventID: 2, data: 'host');
+    await tester.idle();
 
     expect(received, isEmpty);
     RxEventBus.clearAll();
