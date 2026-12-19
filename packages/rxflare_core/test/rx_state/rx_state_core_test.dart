@@ -87,7 +87,12 @@ void main() {
       });
       state.bind((v) => globalUpdates.add(Map<String, int>.from(v)));
 
-      state.updateField('a', 10);
+      state.updateField(
+        'a',
+        10,
+        mapCopier: (source) =>
+            Map<String, int>.of(source.cast<String, int>()),
+      );
       expect(fieldUpdates['a'], 10);
       // field update should not notify global listeners by design
       expect(globalUpdates, isEmpty);
