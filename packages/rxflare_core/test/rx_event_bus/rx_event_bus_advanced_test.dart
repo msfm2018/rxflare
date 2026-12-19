@@ -314,6 +314,42 @@ void main() {
       expect(secondCalled, isFalse);
     });
 
+    test('clearAll stops parallel listeners that have not started yet',
+        () async {
+      final name = module();
+      final firstFinished = Completer<void>();
+      var secondCalled = false;
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 11,
+        callback: (id, uuid, data) async {
+          RxEventBus.clearAll();
+          if (!firstFinished.isCompleted) firstFinished.complete();
+        },
+      );
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 11,
+        callback: (id, uuid, data) async {
+          secondCalled = true;
+        },
+      );
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 11,
+        data: 'payload',
+        parallel: true,
+      );
+
+      await firstFinished.future;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(secondCalled, isFalse,
+          reason: 'clearAll must prevent not-yet-started parallel callbacks');
+    });
+
     test('event id, uuid and payload are forwarded unchanged', () async {
       final name = module();
       final received = Completer<List<Object?>>();
