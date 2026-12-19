@@ -247,7 +247,7 @@ Use your own widget and design system for page UI. The package's `RxPageRoute` c
 | API | Purpose |
 |---|---|
 | `rxr` / `RxRouter.I` | Access the router singleton |
-| `RxRouter.register(routes)` | Register route definitions |
+| `rxr.register(routes)` | Register route definitions |
 | `RxRoute` | Define a page builder, path pattern, and optional guard |
 | `rxr.to(path, arguments: ...)` | Push a route and await its result |
 | `rxr.off(path, arguments: ...)` | Replace the top route |
