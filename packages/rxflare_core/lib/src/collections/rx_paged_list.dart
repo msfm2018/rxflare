@@ -385,7 +385,7 @@ class RxPagedList<T> extends RxState<int> {
     if (notificationError != null) {
       RxDebug.log(
         'RxPagedList page $pageNo notification failed: '
-        '$notificationError\\n$notificationStack',
+        '$notificationError\n$notificationStack',
       );
     }
   }
