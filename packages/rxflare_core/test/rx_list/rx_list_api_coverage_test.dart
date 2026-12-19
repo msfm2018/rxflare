@@ -81,7 +81,7 @@ void main() {
 
       seen.clear();
       list.value = [1, 2, 3];
-      expect(seen, [2]);
+      expect(seen, isEmpty);
 
       cancel();
       list.dispose();
@@ -104,16 +104,21 @@ void main() {
       list.dispose();
     });
 
-    test('updateAt with global notification does not double-notify indexes', () {
+    test('updateAt with global notification preserves global-only semantics', () {
       final list = RxList<int>([10, 20]);
       var fieldCalls = 0;
-      final cancel = list.listenByKey(1, (_) => fieldCalls++);
+      var globalCalls = 0;
+      final cancelField = list.listenByKey(1, (_) => fieldCalls++);
+      final cancelGlobal = list.listen((_) => globalCalls++);
       fieldCalls = 0;
+      globalCalls = 0;
 
       list.updateAt(0, 11, notifyGlobal: true);
 
-      expect(fieldCalls, 1);
-      cancel();
+      expect(fieldCalls, 0);
+      expect(globalCalls, 1);
+      cancelField();
+      cancelGlobal();
       list.dispose();
     });
 
