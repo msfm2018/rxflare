@@ -3,6 +3,16 @@ import 'package:rxflare_core/rxflare_core.dart';
 
 void main() {
   group('RxMap', () {
+    test('constructor copies the initial map', () {
+      final source = <String, int>{'a': 1};
+      final map = RxMap<String, int>(source);
+
+      source['b'] = 2;
+
+      expect(map.value, {'a': 1});
+      map.dispose();
+    });
+
     test('create and read', () {
       final map = RxMap<String, int>({'a': 1, 'b': 2});
       expect(map['a'], 1);
