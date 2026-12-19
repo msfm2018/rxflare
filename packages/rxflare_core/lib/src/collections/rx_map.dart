@@ -30,10 +30,10 @@ class RxMap<K, V> extends RxState<Map<K, V>> {
   /// - [id]: optional identifier for debugging or registry
   /// - [name]: optional human-readable name
   RxMap(
-    super.initial, {
+    Map<K, V> initial, {
     super.id,
     super.name,
-  });
+  }) : super(Map<K, V>.of(initial));
 
   /// Gets the value associated with [key].
   ///
