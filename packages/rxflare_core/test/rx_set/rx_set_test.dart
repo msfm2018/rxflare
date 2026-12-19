@@ -73,7 +73,7 @@ void main() {
 
       expect(set.add(3), isFalse);
       expect(set.remove(1), isFalse);
-      expect(set.rawValue, {1, 2});
+      expect(set.value, {1, 2});
     });
 
     test('set view is unmodifiable', () {
