@@ -49,6 +49,20 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     this.keepPreviousData = true,
     this.skipInitialRequest = false,
   }) : super(const AsyncSnapshot.nothing()) {
+    if (maxConcurrentRequests <= 0) {
+      throw ArgumentError.value(
+        maxConcurrentRequests,
+        'maxConcurrentRequests',
+        'must be greater than zero',
+      );
+    }
+    if (pollInterval != null && pollInterval!.compareTo(Duration.zero) <= 0) {
+      throw ArgumentError.value(
+        pollInterval,
+        'pollInterval',
+        'must be greater than zero',
+      );
+    }
     _init();
   }
 
