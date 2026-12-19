@@ -10,6 +10,46 @@ Future<void> _flush() async {
 }
 
 void main() {
+  group('RxFuture configuration validation', () {
+    test('rejects non-positive maxConcurrentRequests', () {
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          maxConcurrentRequests: 0,
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          maxConcurrentRequests: -1,
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects non-positive pollInterval', () {
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          pollInterval: Duration.zero,
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => RxFuture<int>(
+          (_) async => 1,
+          pollInterval: const Duration(microseconds: -1),
+          skipInitialRequest: true,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('RxFuture advanced state and cache behavior', () {
     test('keeps previous data while refreshing and after a soft error',
         () async {
