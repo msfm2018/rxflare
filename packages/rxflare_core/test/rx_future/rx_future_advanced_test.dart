@@ -258,6 +258,61 @@ void main() {
       }
     });
 
+    test('throwing cancel hooks do not block queued refresh or dispose',
+        () async {
+      final first = Completer<int>();
+      final second = Completer<int>();
+      final previousFlutterHandler = FlutterError.onError;
+      final reportedErrors = <FlutterErrorDetails>[];
+      FlutterError.onError = reportedErrors.add;
+
+      var calls = 0;
+      CancelToken? firstToken;
+      CancelToken? secondToken;
+      final future = RxFuture<int>(
+        (token) {
+          calls++;
+          if (calls == 1) {
+            firstToken = token;
+            token!.onCancel = () => throw StateError('cancel hook failed');
+            return first.future;
+          }
+          secondToken = token;
+          token!.onCancel = () => throw StateError('dispose hook failed');
+          return second.future;
+        },
+        skipInitialRequest: true,
+      );
+
+      try {
+        future.refresh(force: true);
+        await _flush();
+        expect(calls, 1);
+
+        future.refresh(force: true);
+        await _flush();
+        expect(firstToken!.isCanceled, isTrue);
+        expect(calls, 1);
+        expect(reportedErrors, hasLength(1));
+
+        first.complete(1);
+        await _flush();
+        expect(calls, 2);
+
+        second.complete(2);
+        await _flush();
+        expect(future.data, 2);
+
+        future.dispose();
+        expect(future.isDisposed, isTrue);
+        expect(secondToken!.isCanceled, isTrue);
+        expect(reportedErrors, hasLength(2));
+      } finally {
+        FlutterError.onError = previousFlutterHandler;
+        future.dispose();
+      }
+    });
+
     test('cancel stops a pending debounced retry', () async {
       var calls = 0;
       final future = RxFuture<int>(
