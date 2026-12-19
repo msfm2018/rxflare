@@ -107,6 +107,7 @@ class RxComputed<T> extends RxState<T> {
   // =========================
 
   void _updateDeps(RxContext context) {
+    if (isDisposed) return;
     final newStates = context.states;
     final newFields = context.fields;
 
