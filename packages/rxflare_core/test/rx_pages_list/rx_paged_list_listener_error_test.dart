@@ -50,6 +50,59 @@ void main() {
       list.dispose();
     });
 
+    test('retryPage still starts a retry when a row listener throws',
+        () async {
+      var calls = 0;
+      final list = RxPagedList<int>(
+        pageSize: 2,
+        prefetch: 0,
+        autoLoadFirstPage: false,
+        loader: (page, size) async {
+          calls++;
+          if (calls == 1) throw StateError('first request failed');
+          return const PageResult<int>([10, 20], totalCount: 2);
+        },
+      );
+      list.addFieldListener(0, (_) {
+        throw StateError('row listener failed');
+      });
+
+      await list.ensureLoaded(0);
+      expect(list.statusAt(0), RxPageStatus.error);
+      await list.retryPage(0).timeout(const Duration(seconds: 2));
+
+      expect(calls, 2);
+      expect(list.peek(0), 10);
+      list.dispose();
+    });
+
+    test('invalidate still refreshes and reloads when watched listeners throw',
+        () async {
+      var loads = 0;
+      var globalCalls = 0;
+      final list = RxPagedList<int>(
+        pageSize: 2,
+        prefetch: 0,
+        autoLoadFirstPage: false,
+        loader: (page, size) async {
+          loads++;
+          return const PageResult<int>([10, 20], totalCount: 2);
+        },
+      );
+      await list.ensureLoaded(0);
+      list.addFieldListener(0, (_) {
+        throw StateError('row listener failed');
+      });
+      list.addListener((_) => globalCalls++);
+
+      await list.invalidate().timeout(const Duration(seconds: 2));
+
+      expect(loads, 2);
+      expect(globalCalls, 1);
+      expect(list.peek(0), 10);
+      list.dispose();
+    });
+
     test('global listener errors do not prevent row notification or completion',
         () async {
       final list = RxPagedList<int>(
