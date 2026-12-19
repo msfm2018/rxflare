@@ -4,24 +4,16 @@
 
 ### Fixed
 
-- `rxflare_core`: preserve reentrant `RxComputed` refreshes when dependencies change during recomputation.
-- `rxflare_core`: harden `RxState.runAsyncWithStatus` callback error handling and preserve original async operation failures.
-
-
-## [2.1.3] - 2026-12-19
-
-### Fixed
-
-- `rxflare_core`: `RxEventBus` now delivers cached sticky events whose payload
-  is `null` to late subscribers.
-
-## [2.1.2] - 2026-12-19
-
-### Fixed
-
-- `rxflare_core`: `RxFuture` dependency wiring no longer triggers an extra
-  initial request or bypasses `skipInitialRequest`; later dependency changes
-  continue to request fresh data.
+- `rxflare_core`: prevent duplicate `RxFuture` initial requests during
+  dependency subscription and correctly respect `skipInitialRequest`.
+  Subsequent dependency changes continue to trigger refreshes.
+- `rxflare_core`: deliver cached `RxEventBus` sticky events with `null`
+  payloads to late subscribers.
+- `rxflare_core`: preserve reentrant `RxComputed` refreshes when dependencies
+  change during recomputation, until the dependency state is stable.
+- `rxflare_core`: ensure `RxState.runAsyncWithStatus` loading callbacks are
+  finalized and preserve original async operation errors when status
+  callbacks also throw.
 
 ## [2.1.1] - 2026-12-19
 

@@ -4,26 +4,16 @@
 
 ### Fixed
 
-- `RxComputed`: preserve refresh requests triggered by dependency changes during recomputation, then recompute until the dependency state is stable.
-- `RxState.runAsyncWithStatus`: always run the final loading callback and preserve the original async operation error when status callbacks also throw.
-
-
-## [2.1.3] - 2026-12-19
-
-### Fixed
-
-- `RxEventBus`: sticky events with a `null` payload are now delivered to late
-  subscribers. Sticky lookup checks whether the event key exists instead of
-  treating a stored `null` value as if no event had been cached.
-
-## [2.1.2] - 2026-12-19
-
-### Fixed
-
-- `RxFuture` dependency subscriptions no longer emit an initial refresh while
-  being registered. This prevents a duplicate constructor request and ensures
-  `skipInitialRequest: true` is respected; subsequent dependency changes still
-  trigger forced refreshes.
+- `RxFuture`: prevent duplicate initial requests during dependency
+  subscription and correctly respect `skipInitialRequest`.
+  Subsequent dependency changes continue to trigger refreshes.
+- `RxEventBus`: deliver cached sticky events with `null` payloads
+  to late subscribers.
+- `RxComputed`: preserve refresh requests triggered by dependency changes
+  during recomputation, then recompute until dependencies are stable.
+- `RxState.runAsyncWithStatus`: ensure loading callbacks are finalized
+  and preserve the original async operation error when status callbacks
+  also throw.
 
 ## [2.1.1] - 2026-12-19
 
