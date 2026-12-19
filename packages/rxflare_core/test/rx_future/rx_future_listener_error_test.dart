@@ -18,6 +18,11 @@ void main() {
         skipInitialRequest: true,
       );
       var thrown = false;
+      final previousFlutterHandler = FlutterError.onError;
+      FlutterErrorDetails? reportedError;
+      FlutterError.onError = (details) {
+        reportedError = details;
+      };
 
       future.bind((snapshot) {
         if (!thrown &&
@@ -38,7 +43,10 @@ void main() {
       expect(future.hasSoftError, isFalse,
           reason: 'listener failures are not loader failures');
       expect(future.isRequesting, isFalse);
+      expect(reportedError?.exception, isA<StateError>());
+      expect(reportedError?.library, 'rxflare_core');
       future.dispose();
+      FlutterError.onError = previousFlutterHandler;
     });
   });
 }
