@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.1] - 2026-12-19
+
+### Fixed
+
+- `rxflare_core`: `RxFuture` no longer drops a forced refresh when the request
+  concurrency limit is full. The latest pending refresh starts when an earlier
+  cancelled loader releases its slot, even if that loader does not immediately
+  stop after cancellation.
+- The umbrella `rxflare` package now depends on `rxflare_core ^2.1.1`.
+
 ## [2.0.0] - 2026-11-17
 
 ### Breaking Changes
