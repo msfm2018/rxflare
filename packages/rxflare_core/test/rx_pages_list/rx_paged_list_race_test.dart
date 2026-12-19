@@ -39,6 +39,35 @@ void main() {
       list.dispose();
     });
 
+    test('ensureLoaded force intent is retained for an already queued page',
+        () async {
+      final requested = <int>[];
+      final list = RxPagedList<int>(
+        pageSize: 2,
+        prefetch: 0,
+        initialTotalCount: 200,
+        autoLoadFirstPage: false,
+        loader: (page, size) async {
+          requested.add(page);
+          return PageResult<int>(
+            [page * size, page * size + 1],
+            totalCount: 200,
+          );
+        },
+      );
+      list.addFieldListener(100, (_) {});
+
+      // This queues page 0 as a non-forced read. The far-away watcher makes
+      // that queued request eligible for dropping unless ensureLoaded upgrades it.
+      expect(list[0], isNull);
+      final loaded = list.ensureLoaded(0);
+      await loaded.timeout(const Duration(seconds: 2));
+
+      expect(requested, [0]);
+      expect(list.peek(0), 0);
+      list.dispose();
+    });
+
     test('invalidate keeps old loaders inside the concurrency limit',
         () async {
       final oldResult = Completer<PageResult<int>>();
