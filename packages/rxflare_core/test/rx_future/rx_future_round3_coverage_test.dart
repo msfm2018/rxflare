@@ -11,7 +11,7 @@ Future<void> _flush() async {
 
 void main() {
   group('RxFuture round-three request coverage', () {
-    test('dependency changes trigger requests and dispose removes dependency listener', () async {
+    test('skipInitialRequest waits for a dependency change', () async {
       final dependency = RxState<int>(0);
       var calls = 0;
       final future = RxFuture<int>(
@@ -20,18 +20,40 @@ void main() {
         skipInitialRequest: true,
       );
 
-      // RxState.listen emits immediately when the dependency is registered.
       await _flush();
-      expect(future.data, 1);
+      expect(calls, 0);
+      expect(future.hasData, isFalse);
 
       dependency.value = 1;
       await _flush();
-      expect(future.data, 2);
+      expect(calls, 1);
+      expect(future.data, 1);
 
       future.dispose();
       dependency.value = 2;
       await _flush();
+      expect(calls, 1);
+      dependency.dispose();
+    });
+
+    test('dependencies do not duplicate the constructor initial request', () async {
+      final dependency = RxState<int>(0);
+      var calls = 0;
+      final future = RxFuture<int>(
+        (_) async => ++calls,
+        dependencies: [dependency],
+      );
+
+      await _flush();
+      expect(calls, 1);
+      expect(future.data, 1);
+
+      dependency.value = 1;
+      await _flush();
       expect(calls, 2);
+      expect(future.data, 2);
+
+      future.dispose();
       dependency.dispose();
     });
 
