@@ -64,9 +64,6 @@ class RxComputed<T> extends RxState<T> {
   /// Records dependency changes that arrive during an active computation.
   bool _refreshPending = false;
 
-  /// Records dependency changes that arrive during an active computation.
-  bool _refreshPending = false;
-
   /// Creates a computed reactive value.
   ///
   /// The initial value is evaluated immediately and its dependencies are
