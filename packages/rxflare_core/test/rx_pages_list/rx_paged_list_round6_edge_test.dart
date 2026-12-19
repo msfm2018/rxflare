@@ -44,7 +44,7 @@ void main() {
         loader: (page, size) {
           requested.add(page);
           if (page == 0) return firstPage.future;
-          return Future.value(PageResult<int>([2, 3], totalCount: 4));
+          return Future.value(const PageResult<int>([2, 3], totalCount: 4));
         },
       );
       final listener = (dynamic _) {};
