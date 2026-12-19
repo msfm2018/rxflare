@@ -204,10 +204,6 @@ class RxEventBus {
     bool sticky = false,
     Duration? delay,
   }) {
-    if (sticky) {
-      _sticky.putIfAbsent(module, () => {})[eventID] = data;
-    }
-
     final task = _EventTask(
       module: module,
       eventID: eventID,
@@ -217,14 +213,22 @@ class RxEventBus {
       parallel: parallel,
     );
 
+    void cacheStickyEvent() {
+      if (sticky) {
+        _sticky.putIfAbsent(module, () => {})[eventID] = data;
+      }
+    }
+
     if (delay != null) {
       late final Timer timer;
       timer = Timer(delay, () {
         _delayedTimers.remove(timer);
+        cacheStickyEvent();
         _enqueue(task);
       });
       _delayedTimers.add(timer);
     } else {
+      cacheStickyEvent();
       _enqueue(task);
     }
   }
