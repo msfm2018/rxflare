@@ -469,6 +469,10 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
     _requestPending = false;
     _forceRefresh = false;
     _isRefreshing = false;
+    _isRetrying = false;
+    _isPolling = false;
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
     _cancelCurrentRequest();
   }
 
