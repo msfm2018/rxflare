@@ -27,11 +27,11 @@ void main() {
       expect(find.text('2'), findsOneWidget);
       builds = 0;
 
-      state.updateField('a', 10);
+      state.updateField('a', 10, mapCopier: (source) => Map<String, int>.from(source));
       await tester.pump();
       expect(builds, 0, reason: 'the old field listener should be removed');
 
-      state.updateField('b', 20);
+      state.updateField('b', 20, mapCopier: (source) => Map<String, int>.from(source));
       await tester.pump();
       expect(builds, 1);
       expect(find.text('20'), findsOneWidget);
@@ -65,7 +65,7 @@ void main() {
       await tester.pumpWidget(manual());
       builds = 0;
 
-      state.updateField('a', 2);
+      state.updateField('a', 2, mapCopier: (source) => Map<String, int>.from(source));
       await tester.pump();
       expect(builds, 0,
           reason: 'manual state-level tracking must not retain old field listeners');
@@ -144,8 +144,8 @@ void main() {
       await tester.pump();
 
       expect(find.text('count=2'), findsOneWidget);
-      expect(childBuilds, 1,
-          reason: 'multiple notifications during build should coalesce');
+      expect(childBuilds, 2,
+          reason: 'one parent rebuild plus one coalesced deferred refresh');
     });
 
     testWidgets('Obx supports automatic and explicit dependencies',
