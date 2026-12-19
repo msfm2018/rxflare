@@ -60,14 +60,41 @@ class RxBatch {
   /// ```
   static T batch<T>(T Function() fn) {
     _depth++;
+
+    late T result;
+    Object? callbackError;
+    StackTrace? callbackStack;
     try {
-      return fn();
-    } finally {
-      _depth--;
-      if (_depth == 0) {
+      result = fn();
+    } catch (error, stack) {
+      callbackError = error;
+      callbackStack = stack;
+    }
+
+    _depth--;
+
+    Object? flushError;
+    StackTrace? flushStack;
+    if (_depth == 0) {
+      try {
         _flush();
+      } catch (error, stack) {
+        flushError = error;
+        flushStack = stack;
       }
     }
+
+    // The callback's exception is the primary failure. Flushing must still
+    // notify every pending listener, but a listener error must not replace
+    // the exception that caused the batch body to exit.
+    if (callbackError != null) {
+      Error.throwWithStackTrace(callbackError, callbackStack!);
+    }
+    if (flushError != null) {
+      Error.throwWithStackTrace(flushError, flushStack!);
+    }
+
+    return result;
   }
 
   /// Called by [RxState] when a global (non-field) change occurs.
