@@ -44,4 +44,29 @@ void main() {
     expect(future.isRequesting, isFalse);
     future.dispose();
   });
+  test('null is a valid cached result for nullable futures', () async {
+    var requests = 0;
+    final future = RxFuture<String?>(
+      (_) async {
+        requests++;
+        return null;
+      },
+      enableCache: true,
+      cacheMaxAge: const Duration(minutes: 1),
+      staleTime: const Duration(minutes: 1),
+    );
+
+    await _flush();
+    expect(requests, 1);
+    expect(future.cacheTime, isNotNull);
+
+    future.refresh();
+    await _flush();
+
+    expect(requests, 1,
+        reason: 'a cached null must be treated as a cache hit');
+    expect(future.cacheTime, isNotNull);
+    expect(future.isRequesting, isFalse);
+    future.dispose();
+  });
 }
