@@ -174,7 +174,7 @@ class RxEventBus {
           // as they do for regular queued events.
           await wrapper.wrapperCallback(eventID, "sticky", stickyData);
         } catch (e, s) {
-          RxDebug.log(' Sticky callback error: $e\\n$s');
+          RxDebug.log(' Sticky callback error: $e\n$s');
         }
       });
     }
