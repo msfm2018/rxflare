@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.1.4] 
+## [2.1.1] 
 
 ### Fixed
 
@@ -8,26 +8,19 @@
 - `RxState.runAsyncWithStatus`: always run the final loading callback and preserve the original async operation error when status callbacks also throw.
 
 
-## [2.1.3] - 2026-12-19
-
-### Fixed
 
 - `RxEventBus`: sticky events with a `null` payload are now delivered to late
   subscribers. Sticky lookup checks whether the event key exists instead of
   treating a stored `null` value as if no event had been cached.
 
-## [2.1.2] - 2026-12-19
 
-### Fixed
 
 - `RxFuture` dependency subscriptions no longer emit an initial refresh while
   being registered. This prevents a duplicate constructor request and ensures
   `skipInitialRequest: true` is respected; subsequent dependency changes still
   trigger forced refreshes.
 
-## [2.1.1] - 2026-12-19
 
-### Fixed
 
 - `RxFuture`: force refreshes are no longer silently dropped when the request
   concurrency limit is reached. The newest pending refresh starts when a
