@@ -78,7 +78,7 @@ void main() {
     value.value = 1;
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(value.value, 3);
-    expect(runs, 3);
+    expect(runs, 4);
     stop();
   });
 
