@@ -64,6 +64,38 @@ void main() {
     stop();
   });
 
+  test('effect feedback settles without synchronous recursive execution', () async {
+    final value = 0.rx;
+    var runs = 0;
+
+    final stop = effect(() {
+      runs++;
+      if (value.value < 3) value.value++;
+    });
+
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(value.value, 3);
+    expect(runs, 4);
+    stop();
+  });
+
+  test('a throwing initial effect releases its dependencies', () {
+    final value = 0.rx;
+    var runs = 0;
+
+    expect(
+      () => effect(() {
+        value.value;
+        runs++;
+        throw StateError('initial effect failed');
+      }),
+      throwsA(isA<StateError>()),
+    );
+
+    value.value = 1;
+    expect(runs, 1, reason: 'failed initial effects must be disposed');
+  });
+
   test('effect that disposes itself does not restore dependencies', () async {
     final value = 0.rx;
     late void Function() stop;
