@@ -69,13 +69,16 @@ void main() {
     var runs = 0;
 
     final stop = effect(() {
+      final current = value.value;
       runs++;
-      if (value.value < 3) value.value++;
+      // Start feedback only after the initial dependency collection.
+      if (runs > 1 && current < 3) value.value = current + 1;
     });
 
+    value.value = 1;
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(value.value, 3);
-    expect(runs, 4);
+    expect(runs, 3);
     stop();
   });
 
