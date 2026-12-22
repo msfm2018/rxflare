@@ -39,6 +39,47 @@ void main() {
     });
   });
 
+  test('effect reconciles dependencies when a branch changes', () async {
+    final chooseA = true.rx;
+    final a = 0.rx;
+    final b = 0.rx;
+    final seen = <int>[];
+
+    final stop = effect(() {
+      seen.add(chooseA.value ? a.value : b.value);
+    });
+
+    expect(seen, [0]);
+    chooseA.value = false;
+    await Future<void>.delayed(Duration.zero);
+    expect(seen, [0, 0]);
+
+    a.value = 1;
+    await Future<void>.delayed(Duration.zero);
+    expect(seen, [0, 0], reason: 'the old branch must be unsubscribed');
+
+    b.value = 2;
+    await Future<void>.delayed(Duration.zero);
+    expect(seen, [0, 0, 2]);
+    stop();
+  });
+
+  test('effect that disposes itself does not restore dependencies', () async {
+    final value = 0.rx;
+    late void Function() stop;
+    var runs = 0;
+
+    stop = effect(() {
+      value.value;
+      runs++;
+      if (runs == 1) stop();
+    });
+
+    value.value = 1;
+    await Future<void>.delayed(Duration.zero);
+    expect(runs, 1);
+  });
+
   group('watch', () {
     test('callback receives values', () async {
       final a = 1.rx;
