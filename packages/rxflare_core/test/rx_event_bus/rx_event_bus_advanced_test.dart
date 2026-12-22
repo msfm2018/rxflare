@@ -172,6 +172,74 @@ void main() {
       expect(secondCalled, isTrue);
     });
 
+    test('parallel dispatch uses the listener snapshot for the current event', () async {
+      final name = module();
+      final calls = <String>[];
+      final done = Completer<void>();
+      late EventCallback<String> second;
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 31,
+        callback: (id, uuid, data) async {
+          calls.add('first');
+          RxEventBus.off(module: name, eventID: 31, callback: second);
+          if (!done.isCompleted) done.complete();
+        },
+      );
+      second = (id, uuid, data) async {
+        calls.add('second');
+      };
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 31,
+        callback: second,
+      );
+
+      RxEventBus.notify(module: name, eventID: 31, data: 'snapshot');
+      await done.future;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(calls, containsAllInOrder(['first', 'second']));
+    });
+
+    test('sequential dispatch skips a listener removed by an earlier callback',
+        () async {
+      final name = module();
+      final calls = <String>[];
+      final done = Completer<void>();
+      late EventCallback<String> second;
+
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 32,
+        callback: (id, uuid, data) async {
+          calls.add('first');
+          RxEventBus.off(module: name, eventID: 32, callback: second);
+          if (!done.isCompleted) done.complete();
+        },
+      );
+      second = (id, uuid, data) async {
+        calls.add('second');
+      };
+      RxEventBus.on<String>(
+        module: name,
+        eventID: 32,
+        callback: second,
+      );
+
+      RxEventBus.notify(
+        module: name,
+        eventID: 32,
+        data: 'sequential',
+        parallel: false,
+      );
+      await done.future;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(calls, ['first']);
+    });
+
     test('callback errors do not prevent later queued events', () async {
       final name = module();
       final received = <String>[];
