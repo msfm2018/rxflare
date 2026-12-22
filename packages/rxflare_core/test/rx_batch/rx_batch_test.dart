@@ -40,6 +40,25 @@ void main() {
       expect(count, 1);
     });
 
+    test('reentrant writes during flush are not lost', () {
+      final first = 0.rx;
+      final second = 0.rx;
+      final seen = <String>[];
+
+      first.addListener((_) {
+        seen.add('first');
+        second.value = 1;
+      });
+      second.addListener((_) => seen.add('second'));
+
+      batch(() {
+        first.value = 1;
+      });
+
+      expect(seen, ['first', 'second']);
+      expect(second.value, 1);
+    });
+
     test('writes outside batch still notify immediately', () {
       final x = 0.rx;
       var count = 0;
