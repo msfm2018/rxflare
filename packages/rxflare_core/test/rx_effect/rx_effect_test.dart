@@ -70,14 +70,16 @@ void main() {
     var runs = 0;
 
     stop = effect(() {
-      value.value;
+      final current = value.value;
       runs++;
-      if (runs == 1) stop();
+      if (current == 1) stop();
     });
 
     value.value = 1;
     await Future<void>.delayed(Duration.zero);
-    expect(runs, 1);
+    value.value = 2;
+    await Future<void>.delayed(Duration.zero);
+    expect(runs, 2);
   });
 
   group('watch', () {
