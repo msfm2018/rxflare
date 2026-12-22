@@ -497,7 +497,10 @@ class RxFuture<T> extends RxState<AsyncSnapshot<T>> {
   bool _isCacheStale() {
     if (_cacheTime == null) return true;
 
-    return DateTime.now().difference(_cacheTime!) > staleTime;
+    // A zero staleTime means the cache is immediately stale. Using a
+    // strict comparison makes this dependent on clock tick resolution: when
+    // both timestamps fall in the same tick, stale-while-revalidate is skipped.
+    return DateTime.now().difference(_cacheTime!) >= staleTime;
   }
 
   void clearCache() {
