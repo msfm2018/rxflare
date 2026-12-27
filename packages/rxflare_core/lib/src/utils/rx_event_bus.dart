@@ -127,6 +127,9 @@ class RxEventBus {
   /// Whether the queue is currently being processed.
   static bool _isProcessing = false;
 
+  /// Incremented by [clearAll] to invalidate callbacks that have not started.
+  static int _clearGeneration = 0;
+
   /// Registers an event listener.
   ///
   /// Parameters:
@@ -316,13 +319,14 @@ class RxEventBus {
         RxDebug.log(" Distribution event ${task.eventID} (${task.priority})");
 
         if (task.parallel) {
-          // Resolve membership before starting parallel callbacks. This keeps
-          // the dispatch set deterministic while still skipping listeners
-          // removed before dispatch begins.
-          final parallelListeners =
-              listeners.where(registered.contains).toList(growable: false);
+          // Parallel dispatch uses the listener snapshot for this event.
+          // Ordinary off() calls affect later events, not this snapshot.
+          // clearAll() is different: it invalidates callbacks that have not
+          // started yet by advancing the generation.
+          final dispatchGeneration = _clearGeneration;
           await Future.wait(
-            parallelListeners.map((e) async {
+            listeners.map((e) async {
+              if (_clearGeneration != dispatchGeneration) return;
               try {
                 await e.wrapperCallback(task.eventID, task.uuid, task.data);
               } catch (e, s) {
@@ -380,6 +384,8 @@ class RxEventBus {
   /// sticky events,
   /// and pending tasks.
   static void clearAll() {
+    // Stop not-yet-started callbacks in any active parallel dispatch.
+    _clearGeneration++;
     for (final timer in _delayedTimers) {
       timer.cancel();
     }
