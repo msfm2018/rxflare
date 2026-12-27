@@ -1,6 +1,6 @@
 name: rxflare_router
 description: Navigator 2.0 routing for RxFlare — multi-stack, guards, Web support.
-version: 2.0.0
+version: 2.0.1
 homepage: https://github.com/msfm2018/rxflare
 repository: https://github.com/msfm2018/rxflare
 
