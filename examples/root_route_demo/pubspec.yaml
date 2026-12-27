@@ -12,6 +12,13 @@ dependencies:
   rxflare:
     path: ../../packages/rxflare
 
+dependency_overrides:
+  # Ensure this demo exercises the router source in this repository.
+  rxflare_router:
+    path: ../../packages/rxflare_router
+  rxflare_core:
+    path: ../../packages/rxflare_core
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
