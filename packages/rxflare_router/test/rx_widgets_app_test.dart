@@ -13,6 +13,7 @@ void main() {
     return {
       '/': RxRoute(builder: () => const Text('root page')),
       '/detail': RxRoute(builder: () => const Text('detail page')),
+      '/home': RxRoute(builder: () => const Text('home page')),
       '/user': RxRoute(
         path: '/user/:id',
         builder: () => Text('user ${router.param('id')}'),
@@ -73,17 +74,36 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('honours a custom initialRoute', (tester) async {
+    testWidgets('honours /home as initialRoute without a custom provider',
+        (tester) async {
       await tester.pumpWidget(
         RxWidgetsApp(
-          initialRoute: '/detail',
-          // 平台默认的初始地址是 "/"，会让路由器在栈顶再压入一个 "/"，
-          // 所以这里显式指定与 initialRoute 一致的初始地址。
-          routeInformationProvider: PlatformRouteInformationProvider(
-            initialRouteInformation: RouteInformation(
-              uri: Uri.parse('/detail'),
-            ),
-          ),
+          initialRoute: '/home',
+          routes: routes(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('home page'), findsOneWidget);
+      expect(find.text('root page'), findsNothing);
+      expect(router.initialRoute, '/home');
+      expect(namesOf(router.memPages.value), ['/home']);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('uses an explicitly supplied route information provider',
+        (tester) async {
+      final provider = PlatformRouteInformationProvider(
+        initialRouteInformation: RouteInformation(
+          uri: Uri.parse('/detail'),
+        ),
+      );
+
+      await tester.pumpWidget(
+        RxWidgetsApp(
+          initialRoute: '/',
+          routeInformationProvider: provider,
           routes: routes(),
         ),
       );
@@ -91,8 +111,25 @@ void main() {
 
       expect(find.text('detail page'), findsOneWidget);
       expect(find.text('root page'), findsNothing);
-      expect(router.initialRoute, '/detail');
       expect(namesOf(router.memPages.value), ['/detail']);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      provider.dispose();
+    });
+
+    testWidgets('keeps the root initialRoute on the root page',
+        (tester) async {
+      await tester.pumpWidget(
+        RxWidgetsApp(
+          initialRoute: '/',
+          routes: routes(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('root page'), findsOneWidget);
+      expect(find.text('detail page'), findsNothing);
+      expect(namesOf(router.memPages.value), ['/']);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

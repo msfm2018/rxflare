@@ -66,6 +66,8 @@ class RxWidgetsApp extends StatefulWidget {
 
 class _RxWidgetsAppState extends State<RxWidgetsApp> {
   late final RxRouterDelegate _routerDelegate;
+  late RouteInformationProvider _routeInformationProvider;
+  bool _ownsRouteInformationProvider = false;
 
   @override
   void initState() {
@@ -79,14 +81,60 @@ class _RxWidgetsAppState extends State<RxWidgetsApp> {
     // Set the initial route before creating the delegate.
     router.initialRoute = widget.initialRoute;
 
+    // Keep Flutter's initial route information aligned with RxRouter's
+    // configured initial route. Otherwise the platform provider may report
+    // "/" and setNewRoutePath() will push it over a non-root initialRoute.
+    final suppliedProvider = widget.routeInformationProvider;
+    if (suppliedProvider != null) {
+      _routeInformationProvider = suppliedProvider;
+    } else {
+      _ownsRouteInformationProvider = true;
+      _routeInformationProvider = PlatformRouteInformationProvider(
+        initialRouteInformation: RouteInformation(
+          uri: Uri.parse(widget.initialRoute),
+        ),
+      );
+    }
+
     // The delegate initializes the router if necessary.
     _routerDelegate = RxRouterDelegate();
+  }
+
+  @override
+  void didUpdateWidget(covariant RxWidgetsApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.routeInformationProvider !=
+        widget.routeInformationProvider) {
+      if (_ownsRouteInformationProvider) {
+        (_routeInformationProvider as PlatformRouteInformationProvider)
+            .dispose();
+      }
+
+      final suppliedProvider = widget.routeInformationProvider;
+      if (suppliedProvider != null) {
+        _routeInformationProvider = suppliedProvider;
+        _ownsRouteInformationProvider = false;
+      } else {
+        _routeInformationProvider = PlatformRouteInformationProvider(
+          initialRouteInformation: RouteInformation(
+            uri: Uri.parse(widget.initialRoute),
+          ),
+        );
+        _ownsRouteInformationProvider = true;
+      }
+    }
   }
 
   @override
   void dispose() {
     // Release RxState listeners owned by this delegate.
     _routerDelegate.dispose();
+
+    if (_ownsRouteInformationProvider) {
+      (_routeInformationProvider as PlatformRouteInformationProvider)
+          .dispose();
+    }
 
     super.dispose();
   }
@@ -95,7 +143,7 @@ class _RxWidgetsAppState extends State<RxWidgetsApp> {
   Widget build(BuildContext context) {
     return WidgetsApp.router(
       color: widget.color ?? const Color(0xFF000000),
-      routeInformationProvider: widget.routeInformationProvider,
+      routeInformationProvider: _routeInformationProvider,
       routeInformationParser: RxRouteParser(),
       routerDelegate: _routerDelegate,
       backButtonDispatcher: widget.backButtonDispatcher,
