@@ -323,6 +323,11 @@ class RxEventBus {
               listeners.where(registered.contains).toList(growable: false);
           await Future.wait(
             parallelListeners.map((e) async {
+              // A preceding parallel callback may synchronously remove this
+              // listener (or clear the bus) before its own callback starts.
+              // Re-check the live list at invocation time, just as sequential
+              // dispatch does, rather than relying only on the initial snapshot.
+              if (!registered.contains(e)) return;
               try {
                 await e.wrapperCallback(task.eventID, task.uuid, task.data);
               } catch (e, s) {
