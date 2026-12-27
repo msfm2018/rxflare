@@ -92,6 +92,31 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('uses an explicitly supplied route information provider',
+        (tester) async {
+      final provider = PlatformRouteInformationProvider(
+        initialRouteInformation: RouteInformation(
+          uri: Uri.parse('/detail'),
+        ),
+      );
+
+      await tester.pumpWidget(
+        RxWidgetsApp(
+          initialRoute: '/',
+          routeInformationProvider: provider,
+          routes: routes(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('detail page'), findsOneWidget);
+      expect(find.text('root page'), findsNothing);
+      expect(namesOf(router.memPages.value), ['/detail']);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      provider.dispose();
+    });
+
     testWidgets('keeps the root initialRoute on the root page',
         (tester) async {
       await tester.pumpWidget(
