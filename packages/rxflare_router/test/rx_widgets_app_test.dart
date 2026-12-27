@@ -73,17 +73,11 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('honours a custom initialRoute', (tester) async {
+    testWidgets('honours a custom initialRoute without a custom provider',
+        (tester) async {
       await tester.pumpWidget(
         RxWidgetsApp(
           initialRoute: '/detail',
-          // 平台默认的初始地址是 "/"，会让路由器在栈顶再压入一个 "/"，
-          // 所以这里显式指定与 initialRoute 一致的初始地址。
-          routeInformationProvider: PlatformRouteInformationProvider(
-            initialRouteInformation: RouteInformation(
-              uri: Uri.parse('/detail'),
-            ),
-          ),
           routes: routes(),
         ),
       );
@@ -93,6 +87,23 @@ void main() {
       expect(find.text('root page'), findsNothing);
       expect(router.initialRoute, '/detail');
       expect(namesOf(router.memPages.value), ['/detail']);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('keeps the root initialRoute on the root page',
+        (tester) async {
+      await tester.pumpWidget(
+        RxWidgetsApp(
+          initialRoute: '/',
+          routes: routes(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('root page'), findsOneWidget);
+      expect(find.text('detail page'), findsNothing);
+      expect(namesOf(router.memPages.value), ['/']);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
