@@ -95,7 +95,15 @@ class _RxWidgetsAppState extends State<RxWidgetsApp> {
   Widget build(BuildContext context) {
     return WidgetsApp.router(
       color: widget.color ?? const Color(0xFF000000),
-      routeInformationProvider: widget.routeInformationProvider,
+      // Keep Flutter's initial route information in sync with RxRouter's
+      // configured initial route. Otherwise the platform provider may report
+      // "/" and setNewRoutePath() will push it over a non-root initialRoute.
+      routeInformationProvider: widget.routeInformationProvider ??
+          PlatformRouteInformationProvider(
+            initialRouteInformation: RouteInformation(
+              uri: Uri.parse(widget.initialRoute),
+            ),
+          ),
       routeInformationParser: RxRouteParser(),
       routerDelegate: _routerDelegate,
       backButtonDispatcher: widget.backButtonDispatcher,
