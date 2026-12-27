@@ -13,6 +13,7 @@ void main() {
     return {
       '/': RxRoute(builder: () => const Text('root page')),
       '/detail': RxRoute(builder: () => const Text('detail page')),
+      '/home': RxRoute(builder: () => const Text('home page')),
       '/user': RxRoute(
         path: '/user/:id',
         builder: () => Text('user ${router.param('id')}'),
@@ -73,20 +74,20 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('honours a custom initialRoute without a custom provider',
+    testWidgets('honours /home as initialRoute without a custom provider',
         (tester) async {
       await tester.pumpWidget(
         RxWidgetsApp(
-          initialRoute: '/detail',
+          initialRoute: '/home',
           routes: routes(),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('detail page'), findsOneWidget);
+      expect(find.text('home page'), findsOneWidget);
       expect(find.text('root page'), findsNothing);
-      expect(router.initialRoute, '/detail');
-      expect(namesOf(router.memPages.value), ['/detail']);
+      expect(router.initialRoute, '/home');
+      expect(namesOf(router.memPages.value), ['/home']);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
