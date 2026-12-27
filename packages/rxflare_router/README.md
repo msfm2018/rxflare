@@ -32,7 +32,7 @@ Or add the dependencies manually:
 dependencies:
   flutter:
     sdk: flutter
-  rxflare_router: ^2.0.0
+  rxflare_router: ^2.0.1
   rxflare_core: ^2.0.0
 ```
 
@@ -262,7 +262,7 @@ Use your own widget and design system for page UI. The package's `RxPageRoute` c
 
 ## Compatibility
 
-This release is `rxflare_router 2.0.0` and depends on `rxflare_core ^2.0.0`. The package uses Flutter's Navigator 2.0 / Router APIs.
+This release is `rxflare_router 2.0.1` and depends on `rxflare_core ^2.0.0`. The package uses Flutter's Navigator 2.0 / Router APIs.
 
 ## License
 
