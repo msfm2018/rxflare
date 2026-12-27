@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Keep Flutter's initial route information provider aligned with `RxWidgetsApp.initialRoute` when no custom provider is supplied. This prevents the platform default `/` from being pushed over a configured non-root initial route.
+- Added regression coverage for `/` and non-root initial routes without a custom route information provider.
+
+
 ## [2.0.0] - 2026-11-17
 
 ### Breaking Changes
