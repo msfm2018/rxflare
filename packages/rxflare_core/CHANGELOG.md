@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.2] - 2026-12-27
+
+### Fixed
+
+- `RxFuture`: treat a cache as stale when `staleTime` is zero, including
+  timestamps within the same clock tick, so stale-while-revalidate runs
+  immediately as configured.
+- `RxEventBus`: parallel dispatch re-checks live listener membership before
+  invoking each callback. A callback removed by an earlier listener, including
+  listeners removed by `clearAll()`, is no longer invoked later in the same
+  dispatch.
+
 ## [2.1.1] 
 
 ### Fixed
